@@ -40,7 +40,22 @@ test('a player creates a character with a full sheet and owns it', async () => {
   const { sam, keep } = await tableWithTwoPlayers();
   const res = await createCharacter(sam, keep, thorne);
   expect(res.status).toBe(201);
-  expect(res.body).toEqual({ id: expect.any(Number), campaignId: keep.id, ownerId: sam.user.id, ...thorne, updatedAt: expect.any(String) });
+  expect(res.body).toEqual({
+    id: expect.any(Number),
+    campaignId: keep.id,
+    ownerId: sam.user.id,
+    ...thorne,
+    background: '',
+    alignment: '',
+    armorClass: 10,
+    speed: 30,
+    maxHitPoints: 0,
+    tempHitPoints: 0,
+    features: '',
+    description: '',
+    portraitUpdatedAt: null,
+    updatedAt: expect.any(String),
+  });
 });
 
 test('a character with only a name starts at level 1 with 10 in every ability', async () => {

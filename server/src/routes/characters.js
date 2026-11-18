@@ -1,7 +1,18 @@
 const express = require('express');
-const { createCharacter, deleteCharacter, listCharactersInCampaign, updateCharacter } = require('../data/characters');
+const {
+  changeHitPoints,
+  createCharacter,
+  deleteCharacter,
+  deletePortrait,
+  findPortrait,
+  listCharactersInCampaign,
+  savePortrait,
+  updateCharacter,
+} = require('../data/characters');
+const { HP_ACTIONS, MAX_HIT_POINTS, applyHitPointAction } = require('../hit-points');
+const { MAX_PORTRAIT_BYTES, PORTRAIT_TYPES, detectImageType } = require('../portraits');
 const { HttpError } = require('../http/errors');
-const { readFields, readOptionalText, readText, readWholeNumber } = require('../http/input');
+const { readChoice, readFields, readOptionalText, readText, readWholeNumber } = require('../http/input');
 const { requireMember } = require('./membership');
 const { findCharacterInCampaign, requireOwnerOrGm } = require('./character-access');
 const inventory = require('./inventory');
@@ -28,7 +39,17 @@ const CHARACTER_FIELDS = new Map([
   ['hitPoints', (value) => readWholeNumber(value, 'Hit points', -999, 9999)],
   ['abilityScores', readAbilityScores],
   ['gold', (value) => readWholeNumber(value, 'Gold', 0, MAX_GOLD)],
+  ['background', (value) => readOptionalText(value, 'Background', 60)],
+  ['alignment', (value) => readOptionalText(value, 'Alignment', 30)],
+  ['armorClass', (value) => readWholeNumber(value, 'Armor class', 0, 50)],
+  ['speed', (value) => readWholeNumber(value, 'Speed', 0, 200)],
+  ['maxHitPoints', (value) => readWholeNumber(value, 'Max hit points', 0, MAX_HIT_POINTS)],
+  ['tempHitPoints', (value) => readWholeNumber(value, 'Temporary hit points', 0, MAX_HIT_POINTS)],
+  ['features', (value) => readOptionalText(value, 'Features', 5000)],
+  ['description', (value) => readOptionalText(value, 'Description', 5000)],
 ]);
+
+const readPortraitBody = express.raw({ type: PORTRAIT_TYPES, limit: MAX_PORTRAIT_BYTES });
 
 const router = express.Router({ mergeParams: true });
 
@@ -63,6 +84,47 @@ router.patch('/:characterId', requireMember, async (req, res) => {
     throw new HttpError(404, 'Character not found');
   }
   res.json(updated);
+});
+
+router.post('/:characterId/hit-points', requireMember, async (req, res) => {
+  const character = await findCharacterInCampaign(req);
+  requireOwnerOrGm(req, character, 'change its hit points');
+  const action = readChoice(req.body?.action, 'Action', HP_ACTIONS);
+  const amount = readWholeNumber(req.body?.amount, 'Amount', 0, MAX_HIT_POINTS);
+  const updated = await changeHitPoints(character.id, (hp) => applyHitPointAction(hp, action, amount));
+  if (!updated) {
+    throw new HttpError(404, 'Character not found');
+  }
+  res.json(updated);
+});
+
+router.get('/:characterId/portrait', requireMember, async (req, res) => {
+  const character = await findCharacterInCampaign(req);
+  const portrait = await findPortrait(character.id);
+  if (!portrait) {
+    throw new HttpError(404, 'This character has no portrait');
+  }
+  res.set('Cache-Control', 'private, max-age=0, must-revalidate');
+  res.type(portrait.contentType).send(portrait.image);
+});
+
+router.put('/:characterId/portrait', requireMember, readPortraitBody, async (req, res) => {
+  const character = await findCharacterInCampaign(req);
+  requireOwnerOrGm(req, character, 'change its portrait');
+  const bytes = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0);
+  const contentType = detectImageType(bytes);
+  if (!contentType) {
+    throw new HttpError(400, 'Upload a PNG, JPEG or WebP image under 1 MB');
+  }
+  await savePortrait(character.id, contentType, bytes);
+  res.json(await findCharacterInCampaign(req));
+});
+
+router.delete('/:characterId/portrait', requireMember, async (req, res) => {
+  const character = await findCharacterInCampaign(req);
+  requireOwnerOrGm(req, character, 'change its portrait');
+  await deletePortrait(character.id);
+  res.status(204).end();
 });
 
 router.delete('/:characterId', requireMember, async (req, res) => {
