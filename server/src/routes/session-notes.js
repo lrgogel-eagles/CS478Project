@@ -2,7 +2,7 @@ const express = require('express');
 const { createSessionNote, deleteSessionNote, findSessionNoteById, listSessionNotes, updateSessionNote } = require('../data/session-notes');
 const { HttpError } = require('../http/errors');
 const { readBoolean, readDate, readFields, readId, readOptionalText, readText } = require('../http/input');
-const { requireMember } = require('./membership');
+const { requireMember, isGm, requireGm } = require('./membership');
 
 const TITLE_MAX_LENGTH = 120;
 const BODY_MAX_LENGTH = 20000;
@@ -15,16 +15,6 @@ const NOTE_FIELDS = new Map([
 ]);
 
 const router = express.Router({ mergeParams: true });
-
-function isGm(req) {
-  return req.membership.role === 'GM';
-}
-
-function requireGm(req, action) {
-  if (!isGm(req)) {
-    throw new HttpError(403, `Only the GM can ${action}`);
-  }
-}
 
 async function findNoteInCampaign(req) {
   const id = readId(req.params.noteId);

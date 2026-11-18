@@ -16,4 +16,14 @@ async function requireMember(req, res, next) {
   next();
 }
 
-module.exports = { requireMember };
+function isGm(req) {
+  return req.membership.role === 'GM';
+}
+
+function requireGm(req, action) {
+  if (!isGm(req)) {
+    throw new HttpError(403, `Only the GM can ${action}`);
+  }
+}
+
+module.exports = { requireMember, isGm, requireGm };

@@ -53,12 +53,30 @@ function readDate(value, label) {
   return value;
 }
 
+function readChoice(value, label, choices) {
+  if (!choices.includes(value)) {
+    throw new HttpError(400, `${label} must be one of ${choices.join(', ')}`);
+  }
+  return value;
+}
+
+function readIdList(value, label, maxLength) {
+  if (!Array.isArray(value) || value.length > maxLength || !value.every((id) => Number.isInteger(id) && id >= 1 && id <= MAX_ID)) {
+    throw new HttpError(400, `${label} must be a list of up to ${maxLength} ids`);
+  }
+  return [...new Set(value)];
+}
+
 function readId(text) {
   if (typeof text !== 'string' || !/^\d+$/.test(text)) {
     return undefined;
   }
   const id = Number(text);
   return id >= 1 && id <= MAX_ID ? id : undefined;
+}
+
+function withArticle(noun) {
+  return /^(?:[aeiou]|NPC)/i.test(noun) ? `an ${noun}` : `a ${noun}`;
 }
 
 function readFields(body, readers, recordName) {
@@ -69,11 +87,11 @@ function readFields(body, readers, recordName) {
   for (const [key, value] of Object.entries(body)) {
     const read = readers.get(key);
     if (read === undefined) {
-      throw new HttpError(400, `${key} isn't a ${recordName} field. Use ${[...readers.keys()].join(', ')}`);
+      throw new HttpError(400, `${key} isn't ${withArticle(recordName)} field. Use ${[...readers.keys()].join(', ')}`);
     }
     fields[key] = read(value);
   }
   return fields;
 }
 
-module.exports = { readText, readOptionalText, readWholeNumber, readBoolean, readDate, readId, readFields };
+module.exports = { readText, readOptionalText, readWholeNumber, readBoolean, readDate, readChoice, readIdList, readId, readFields };

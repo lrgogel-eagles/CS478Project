@@ -7,6 +7,8 @@ const { requireMember } = require('./membership');
 const characters = require('./characters');
 const rolls = require('./rolls');
 const sessionNotes = require('./session-notes');
+const quests = require('./quests');
+const npcs = require('./npcs');
 
 const NAME_MAX_LENGTH = 80;
 const DESCRIPTION_MAX_LENGTH = 2000;
@@ -57,5 +59,7 @@ router.post('/:id/invite-code', requireMember, async (req, res) => {
 router.use('/:id/characters', characters);
 router.use('/:id/notes', sessionNotes);
 router.use('/:id/rolls', rolls);
+router.use('/:id/quests', quests);
+router.use('/:id/npcs', npcs);
 
 module.exports = router;

@@ -24,4 +24,14 @@ function buildUpdate(table, id, fields, editableColumns, recordName) {
   };
 }
 
-module.exports = { toColumnValues, buildUpdate };
+function buildInsert(table, fixed, fields, editableColumns, recordName) {
+  const { columns, values } = toColumnValues(fields, editableColumns, recordName);
+  const allColumns = [...Object.keys(fixed), ...columns];
+  const placeholders = allColumns.map((_, index) => `$${index + 1}`);
+  return {
+    text: `INSERT INTO ${table} (${allColumns.join(', ')}) VALUES (${placeholders.join(', ')}) RETURNING *`,
+    values: [...Object.values(fixed), ...values],
+  };
+}
+
+module.exports = { toColumnValues, buildUpdate, buildInsert };
