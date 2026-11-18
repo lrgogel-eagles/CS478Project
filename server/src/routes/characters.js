@@ -1,8 +1,10 @@
 const express = require('express');
-const { createCharacter, deleteCharacter, findCharacterById, listCharactersInCampaign, updateCharacter } = require('../data/characters');
+const { createCharacter, deleteCharacter, listCharactersInCampaign, updateCharacter } = require('../data/characters');
 const { HttpError } = require('../http/errors');
-const { readFields, readId, readOptionalText, readText, readWholeNumber } = require('../http/input');
+const { readFields, readOptionalText, readText, readWholeNumber } = require('../http/input');
 const { requireMember } = require('./membership');
+const { findCharacterInCampaign, requireOwnerOrGm } = require('./character-access');
+const inventory = require('./inventory');
 
 const NAME_MAX_LENGTH = 60;
 const LABEL_MAX_LENGTH = 40;
@@ -30,14 +32,6 @@ const CHARACTER_FIELDS = new Map([
 
 const router = express.Router({ mergeParams: true });
 
-async function findCharacterInCampaign(req) {
-  const id = readId(req.params.characterId);
-  const character = id === undefined ? undefined : await findCharacterById(id);
-  if (!character || character.campaignId !== req.membership.campaign.id) {
-    throw new HttpError(404, 'Character not found');
-  }
-  return character;
-}
 
 router.get('/', requireMember, async (req, res) => {
   res.json(await listCharactersInCampaign(req.membership.campaign.id));
@@ -56,15 +50,10 @@ router.get('/:characterId', requireMember, async (req, res) => {
   res.json(await findCharacterInCampaign(req));
 });
 
-function requireOwnerOrGm(req, character, action) {
-  if (character.ownerId !== req.user.id && req.membership.role !== 'GM') {
-    throw new HttpError(403, `Only the character's owner or the GM can ${action} it`);
-  }
-}
 
 router.patch('/:characterId', requireMember, async (req, res) => {
   const character = await findCharacterInCampaign(req);
-  requireOwnerOrGm(req, character, 'edit');
+  requireOwnerOrGm(req, character, 'edit it');
   const changes = readFields(req.body ?? {}, CHARACTER_FIELDS, 'character');
   if (Object.keys(changes).length === 0) {
     throw new HttpError(400, 'Send at least one field to change');
@@ -78,9 +67,11 @@ router.patch('/:characterId', requireMember, async (req, res) => {
 
 router.delete('/:characterId', requireMember, async (req, res) => {
   const character = await findCharacterInCampaign(req);
-  requireOwnerOrGm(req, character, 'delete');
+  requireOwnerOrGm(req, character, 'delete it');
   await deleteCharacter(character.id);
   res.status(204).end();
 });
+
+router.use('/:characterId/items', inventory);
 
 module.exports = router;
