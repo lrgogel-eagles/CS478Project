@@ -11,10 +11,12 @@
   "dependencies": {
     "express": "^5.2.1",
     "jsonwebtoken": "^9.0.3",
-    "pg": "^8.23.1"
+    "pg": "^8.23.1",
+    "socket.io": "^4.8.4"
   },
   "devDependencies": {
     "jest": "^30.5.2",
+    "socket.io-client": "^4.8.4",
     "supertest": "^7.3.0"
   }
 }

@@ -4,6 +4,7 @@ const { parseNotation, formatNotation, rollDice } = require('../dice');
 const { HttpError } = require('../http/errors');
 const { readText } = require('../http/input');
 const { requireMember } = require('./membership');
+const { publish } = require('../realtime');
 
 const DEFAULT_LIMIT = 20;
 const MAX_LIMIT = 100;
@@ -32,6 +33,7 @@ router.post('/', requireMember, async (req, res) => {
     modifier: notation.modifier,
     total,
   });
+  publish(roll.campaignId, 'roll:new', roll);
   res.status(201).json(roll);
 });
 

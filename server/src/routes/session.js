@@ -5,6 +5,7 @@ const { HttpError } = require('../http/errors');
 const { readBoolean, readChoice, readId } = require('../http/input');
 const { requireMember, isGm, requireGm } = require('./membership');
 const { logActivity } = require('./activity');
+const { dropFromCampaign } = require('../realtime');
 
 const SESSION_STATUSES = ['LOBBY', 'ACTIVE', 'ENDED'];
 const DEFAULT_ACTIVITY = 50;
@@ -39,6 +40,7 @@ router.delete('/members/:userId', requireMember, async (req, res) => {
     throw new HttpError(400, "The GM can't be removed from their own campaign");
   }
   await removePlayer(req.membership.campaign.id, target.userId);
+  await dropFromCampaign(req.membership.campaign.id, target.userId);
   await logActivity(req, 'members', `${req.user.displayName} removed ${target.displayName} from the campaign`);
   res.status(204).end();
 });

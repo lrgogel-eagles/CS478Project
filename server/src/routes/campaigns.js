@@ -12,11 +12,15 @@ const quests = require('./quests');
 const npcs = require('./npcs');
 const calendar = require('./calendar');
 const session = require('./session');
+const { announceChanges } = require('./announce');
+const { publish } = require('../realtime');
 
 const NAME_MAX_LENGTH = 80;
 const DESCRIPTION_MAX_LENGTH = 2000;
 
 const router = express.Router();
+
+router.use('/:id', announceChanges);
 
 router.get('/', async (req, res) => {
   res.json(await listCampaignsForUser(req.user.id));
@@ -38,6 +42,7 @@ router.post('/join', async (req, res) => {
   }
   await addPlayer(campaign.id, req.user.id);
   await recordActivity({ campaignId: campaign.id, userId: req.user.id, kind: 'members', message: `${req.user.displayName} joined the campaign` });
+  publish(campaign.id, 'campaign:changed', { campaignId: campaign.id, area: 'members' });
   res.status(201).json({ campaign, role: 'PLAYER' });
 });
 
