@@ -9,6 +9,7 @@ const rolls = require('./rolls');
 const sessionNotes = require('./session-notes');
 const quests = require('./quests');
 const npcs = require('./npcs');
+const calendar = require('./calendar');
 
 const NAME_MAX_LENGTH = 80;
 const DESCRIPTION_MAX_LENGTH = 2000;
@@ -61,5 +62,6 @@ router.use('/:id/notes', sessionNotes);
 router.use('/:id/rolls', rolls);
 router.use('/:id/quests', quests);
 router.use('/:id/npcs', npcs);
+router.use('/:id/events', calendar);
 
 module.exports = router;

@@ -67,6 +67,14 @@ function readIdList(value, label, maxLength) {
   return [...new Set(value)];
 }
 
+function readDateTime(value, label) {
+  const date = typeof value === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$/.test(value) ? new Date(value) : undefined;
+  if (!date || Number.isNaN(date.getTime())) {
+    throw new HttpError(400, `${label} must be a date and time with a time zone, like 2026-11-20T19:00:00Z`);
+  }
+  return date.toISOString();
+}
+
 function readId(text) {
   if (typeof text !== 'string' || !/^\d+$/.test(text)) {
     return undefined;
@@ -94,4 +102,4 @@ function readFields(body, readers, recordName) {
   return fields;
 }
 
-module.exports = { readText, readOptionalText, readWholeNumber, readBoolean, readDate, readChoice, readIdList, readId, readFields };
+module.exports = { readText, readOptionalText, readWholeNumber, readBoolean, readDate, readDateTime, readChoice, readIdList, readId, readFields };
