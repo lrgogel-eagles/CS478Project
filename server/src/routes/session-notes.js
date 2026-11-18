@@ -1,19 +1,10 @@
 const express = require('express');
 const { createSessionNote, deleteSessionNote, findSessionNoteById, listSessionNotes, updateSessionNote } = require('../data/session-notes');
 const { HttpError } = require('../http/errors');
-const { readBoolean, readDate, readFields, readId, readOptionalText, readText } = require('../http/input');
+const { readId } = require('../http/input');
+const { NOTE, readChanges, readNew } = require('../fields');
 const { requireMember, isGm, requireGm } = require('./membership');
 const { logActivity } = require('./activity');
-
-const TITLE_MAX_LENGTH = 120;
-const BODY_MAX_LENGTH = 20000;
-
-const NOTE_FIELDS = new Map([
-  ['title', (value) => readText(value, 'Title', TITLE_MAX_LENGTH)],
-  ['body', (value) => readOptionalText(value, 'Body', BODY_MAX_LENGTH)],
-  ['sessionDate', (value) => readDate(value, 'Session date')],
-  ['isGmOnly', (value) => readBoolean(value, 'isGmOnly')],
-]);
 
 const router = express.Router({ mergeParams: true });
 
@@ -32,13 +23,7 @@ router.get('/', requireMember, async (req, res) => {
 
 router.post('/', requireMember, async (req, res) => {
   requireGm(req, 'write session notes');
-  const fields = readFields(req.body ?? {}, NOTE_FIELDS, 'session note');
-  if (fields.title === undefined) {
-    throw new HttpError(400, 'Title is required');
-  }
-  if (fields.sessionDate === undefined) {
-    throw new HttpError(400, 'Session date is required');
-  }
+  const fields = readNew(req.body, NOTE);
   const note = await createSessionNote({ campaignId: req.membership.campaign.id, authorId: req.user.id, ...fields });
   await logActivity(req, 'note', `New session note: ${note.title}`, { gmOnly: note.isGmOnly });
   res.status(201).json(note);
@@ -51,7 +36,7 @@ router.get('/:noteId', requireMember, async (req, res) => {
 router.patch('/:noteId', requireMember, async (req, res) => {
   requireGm(req, 'edit session notes');
   const note = await findNoteInCampaign(req);
-  const changes = readFields(req.body ?? {}, NOTE_FIELDS, 'session note');
+  const changes = readChanges(req.body, NOTE);
   if (Object.keys(changes).length === 0) {
     throw new HttpError(400, 'Send at least one field to change');
   }

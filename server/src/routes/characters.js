@@ -12,72 +12,52 @@ const {
 const { HP_ACTIONS, MAX_HIT_POINTS, applyHitPointAction } = require('../hit-points');
 const { MAX_PORTRAIT_BYTES, PORTRAIT_TYPES, detectImageType } = require('../portraits');
 const { HttpError } = require('../http/errors');
-const { readChoice, readFields, readOptionalText, readText, readWholeNumber } = require('../http/input');
+const { readChoice, readWholeNumber } = require('../http/input');
+const { CHARACTER, readChanges, readNew } = require('../fields');
+const { CHARACTER_FILE, fileName, readCharacterFile, toCharacterFile } = require('../backup');
+const { importCharacter } = require('../data/backup');
+const { listItems } = require('../data/inventory');
 const { requireMember } = require('./membership');
 const { findCharacterInCampaign, requireOwnerOrGm } = require('./character-access');
 const { logActivity } = require('./activity');
 const inventory = require('./inventory');
 
-const NAME_MAX_LENGTH = 60;
-const LABEL_MAX_LENGTH = 40;
-const MAX_GOLD = 2147483647;
-const ABILITIES = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
-
-function readAbilityScores(value) {
-  const isObject = typeof value === 'object' && value !== null && !Array.isArray(value);
-  const keys = isObject ? Object.keys(value) : [];
-  if (!isObject || keys.length !== ABILITIES.length || !ABILITIES.every((ability) => keys.includes(ability))) {
-    throw new HttpError(400, `Ability scores need exactly ${ABILITIES.join(', ')}`);
-  }
-  return Object.fromEntries(ABILITIES.map((ability) => [ability, readWholeNumber(value[ability], ability.toUpperCase(), 1, 30)]));
-}
-
-const CHARACTER_FIELDS = new Map([
-  ['name', (value) => readText(value, 'Name', NAME_MAX_LENGTH)],
-  ['race', (value) => readOptionalText(value, 'Race', LABEL_MAX_LENGTH)],
-  ['charClass', (value) => readOptionalText(value, 'Class', LABEL_MAX_LENGTH)],
-  ['level', (value) => readWholeNumber(value, 'Level', 1, 20)],
-  ['hitPoints', (value) => readWholeNumber(value, 'Hit points', -999, 9999)],
-  ['abilityScores', readAbilityScores],
-  ['gold', (value) => readWholeNumber(value, 'Gold', 0, MAX_GOLD)],
-  ['background', (value) => readOptionalText(value, 'Background', 60)],
-  ['alignment', (value) => readOptionalText(value, 'Alignment', 30)],
-  ['armorClass', (value) => readWholeNumber(value, 'Armor class', 0, 50)],
-  ['speed', (value) => readWholeNumber(value, 'Speed', 0, 200)],
-  ['maxHitPoints', (value) => readWholeNumber(value, 'Max hit points', 0, MAX_HIT_POINTS)],
-  ['tempHitPoints', (value) => readWholeNumber(value, 'Temporary hit points', 0, MAX_HIT_POINTS)],
-  ['features', (value) => readOptionalText(value, 'Features', 5000)],
-  ['description', (value) => readOptionalText(value, 'Description', 5000)],
-]);
-
 const readPortraitBody = express.raw({ type: PORTRAIT_TYPES, limit: MAX_PORTRAIT_BYTES });
 
 const router = express.Router({ mergeParams: true });
-
 
 router.get('/', requireMember, async (req, res) => {
   res.json(await listCharactersInCampaign(req.membership.campaign.id));
 });
 
 router.post('/', requireMember, async (req, res) => {
-  const fields = readFields(req.body ?? {}, CHARACTER_FIELDS, 'character');
-  if (fields.name === undefined) {
-    throw new HttpError(400, 'Name is required');
-  }
+  const fields = readNew(req.body, CHARACTER);
   const character = await createCharacter({ campaignId: req.membership.campaign.id, ownerId: req.user.id, ...fields });
   await logActivity(req, 'character', `${req.user.displayName} made a character: ${character.name}`);
   res.status(201).json(character);
+});
+
+router.post('/import', requireMember, async (req, res) => {
+  const character = await importCharacter({ campaignId: req.membership.campaign.id, ownerId: req.user.id, character: readCharacterFile(req.body) });
+  await logActivity(req, 'character', `${req.user.displayName} imported a character: ${character.name}`);
+  res.status(201).json(character);
+});
+
+router.get('/:characterId/export', requireMember, async (req, res) => {
+  const character = await findCharacterInCampaign(req);
+  const [items, portrait] = await Promise.all([listItems(character.id), findPortrait(character.id)]);
+  res.attachment(fileName(character.name, CHARACTER_FILE));
+  res.json(toCharacterFile(character, items, portrait));
 });
 
 router.get('/:characterId', requireMember, async (req, res) => {
   res.json(await findCharacterInCampaign(req));
 });
 
-
 router.patch('/:characterId', requireMember, async (req, res) => {
   const character = await findCharacterInCampaign(req);
   requireOwnerOrGm(req, character, 'edit it');
-  const changes = readFields(req.body ?? {}, CHARACTER_FIELDS, 'character');
+  const changes = readChanges(req.body, CHARACTER);
   if (Object.keys(changes).length === 0) {
     throw new HttpError(400, 'Send at least one field to change');
   }

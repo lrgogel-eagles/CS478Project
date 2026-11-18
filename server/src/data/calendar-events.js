@@ -22,10 +22,14 @@ function toEvent(row) {
   };
 }
 
-async function createEvent({ campaignId, ...fields }) {
+async function insertEvent(client, { campaignId, ...fields }) {
   const insert = buildInsert('calendar_events', { campaign_id: campaignId }, fields, EDITABLE_COLUMNS, 'Calendar event');
-  const { rows } = await query(insert.text, insert.values);
+  const { rows } = await client.query(insert.text, insert.values);
   return toEvent(rows[0]);
+}
+
+async function createEvent(fields) {
+  return insertEvent({ query }, fields);
 }
 
 async function findEventById(id) {
@@ -60,4 +64,4 @@ async function deleteEvent(id) {
   return rowCount > 0;
 }
 
-module.exports = { createEvent, findEventById, listEvents, updateEvent, deleteEvent };
+module.exports = { insertEvent, createEvent, findEventById, listEvents, updateEvent, deleteEvent };

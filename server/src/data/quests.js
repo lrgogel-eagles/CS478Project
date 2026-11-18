@@ -39,14 +39,15 @@ async function findQuestById(id) {
   return rows.length > 0 ? toQuest(rows[0]) : undefined;
 }
 
-async function createQuest({ campaignId, npcIds = [], ...fields }) {
-  const id = await withTransaction(async (client) => {
-    const insert = buildInsert('quests', { campaign_id: campaignId }, fields, EDITABLE_COLUMNS, 'Quest');
-    const { rows } = await client.query(insert.text, insert.values);
-    await replaceQuestNpcs(client, rows[0].id, npcIds);
-    return rows[0].id;
-  });
-  return findQuestById(id);
+async function insertQuest(client, { campaignId, npcIds = [], ...fields }) {
+  const insert = buildInsert('quests', { campaign_id: campaignId }, fields, EDITABLE_COLUMNS, 'Quest');
+  const { rows } = await client.query(insert.text, insert.values);
+  await replaceQuestNpcs(client, rows[0].id, npcIds);
+  return rows[0].id;
+}
+
+async function createQuest(fields) {
+  return findQuestById(await withTransaction((client) => insertQuest(client, fields)));
 }
 
 async function listQuests(campaignId, { includeGmOnly }) {
@@ -82,4 +83,4 @@ async function deleteQuest(id) {
   return rowCount > 0;
 }
 
-module.exports = { createQuest, findQuestById, listQuests, updateQuest, deleteQuest };
+module.exports = { insertQuest, createQuest, findQuestById, listQuests, updateQuest, deleteQuest };

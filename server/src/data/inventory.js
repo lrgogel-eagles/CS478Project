@@ -18,10 +18,14 @@ function toItem(row) {
   };
 }
 
-async function addItem({ characterId, ...fields }) {
+async function insertItem(client, { characterId, ...fields }) {
   const insert = buildInsert('inventory_items', { character_id: characterId }, fields, EDITABLE_COLUMNS, 'Inventory item');
-  const { rows } = await query(insert.text, insert.values);
+  const { rows } = await client.query(insert.text, insert.values);
   return toItem(rows[0]);
+}
+
+async function addItem(fields) {
+  return insertItem({ query }, fields);
 }
 
 async function findItemById(id) {
@@ -31,6 +35,15 @@ async function findItemById(id) {
 
 async function listItems(characterId) {
   const { rows } = await query('SELECT * FROM inventory_items WHERE character_id = $1 ORDER BY name, id', [characterId]);
+  return rows.map(toItem);
+}
+
+async function listItemsInCampaign(campaignId) {
+  const { rows } = await query(
+    `SELECT i.* FROM inventory_items i JOIN characters c ON c.id = i.character_id
+     WHERE c.campaign_id = $1 ORDER BY i.name, i.id`,
+    [campaignId]
+  );
   return rows.map(toItem);
 }
 
@@ -48,4 +61,4 @@ async function deleteItem(id) {
   return rowCount > 0;
 }
 
-module.exports = { addItem, findItemById, listItems, updateItem, deleteItem };
+module.exports = { insertItem, addItem, findItemById, listItems, listItemsInCampaign, updateItem, deleteItem };

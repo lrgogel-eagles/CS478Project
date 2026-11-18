@@ -13,24 +13,28 @@ function toCampaign(row) {
   };
 }
 
-async function createCampaign({ name, description = '', inviteCode, gmUserId }) {
+async function insertCampaign(client, { name, description = '', inviteCode, gmUserId, sessionNumber = 0 }) {
+  let rows;
   try {
-    return await withTransaction(async (client) => {
-      const { rows } = await client.query('INSERT INTO campaigns (name, description, invite_code) VALUES ($1, $2, $3) RETURNING *', [
-        name.trim(),
-        description.trim(),
-        inviteCode,
-      ]);
-      const campaign = toCampaign(rows[0]);
-      await client.query("INSERT INTO memberships (user_id, campaign_id, role) VALUES ($1, $2, 'GM')", [gmUserId, campaign.id]);
-      return campaign;
-    });
+    ({ rows } = await client.query('INSERT INTO campaigns (name, description, invite_code, session_number) VALUES ($1, $2, $3, $4) RETURNING *', [
+      name.trim(),
+      description.trim(),
+      inviteCode,
+      sessionNumber,
+    ]));
   } catch (err) {
     if (isUniqueViolation(err, 'campaigns_invite_code_key')) {
       throw new InviteCodeTakenError(inviteCode, { cause: err });
     }
     throw err;
   }
+  const campaign = toCampaign(rows[0]);
+  await client.query("INSERT INTO memberships (user_id, campaign_id, role) VALUES ($1, $2, 'GM')", [gmUserId, campaign.id]);
+  return campaign;
+}
+
+async function createCampaign(fields) {
+  return withTransaction((client) => insertCampaign(client, fields));
 }
 
 async function findCampaignById(id) {
@@ -141,6 +145,7 @@ async function deleteCampaign(campaignId) {
 }
 
 module.exports = {
+  insertCampaign,
   createCampaign,
   findCampaignById,
   findCampaignByInviteCode,

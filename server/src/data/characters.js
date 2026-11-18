@@ -102,6 +102,15 @@ async function savePortrait(characterId, contentType, image, client = { query })
   );
 }
 
+async function listPortraitsInCampaign(campaignId) {
+  const { rows } = await query(
+    `SELECT p.character_id, p.content_type, p.image FROM character_portraits p
+     JOIN characters c ON c.id = p.character_id WHERE c.campaign_id = $1`,
+    [campaignId]
+  );
+  return new Map(rows.map((row) => [row.character_id, { contentType: row.content_type, image: row.image }]));
+}
+
 async function deletePortrait(characterId) {
   const { rowCount } = await query('DELETE FROM character_portraits WHERE character_id = $1', [characterId]);
   return rowCount > 0;
@@ -122,5 +131,6 @@ module.exports = {
   deleteCharacter,
   findPortrait,
   savePortrait,
+  listPortraitsInCampaign,
   deletePortrait,
 };

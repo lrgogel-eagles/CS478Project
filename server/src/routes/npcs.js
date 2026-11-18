@@ -1,16 +1,10 @@
 const express = require('express');
 const { createNpc, deleteNpc, findNpcById, listNpcs, updateNpc, viewFor } = require('../data/npcs');
 const { HttpError } = require('../http/errors');
-const { readFields, readId, readOptionalText, readText } = require('../http/input');
+const { readId } = require('../http/input');
+const { NPC, readChanges, readNew } = require('../fields');
 const { requireMember, requireGm } = require('./membership');
 const { logActivity } = require('./activity');
-
-const NPC_FIELDS = new Map([
-  ['name', (value) => readText(value, 'Name', 80)],
-  ['description', (value) => readOptionalText(value, 'Description', 5000)],
-  ['location', (value) => readOptionalText(value, 'Location', 120)],
-  ['gmNotes', (value) => readOptionalText(value, 'GM notes', 5000)],
-]);
 
 const router = express.Router({ mergeParams: true });
 
@@ -30,10 +24,7 @@ router.get('/', requireMember, async (req, res) => {
 
 router.post('/', requireMember, async (req, res) => {
   requireGm(req, 'add NPCs');
-  const fields = readFields(req.body ?? {}, NPC_FIELDS, 'NPC');
-  if (fields.name === undefined) {
-    throw new HttpError(400, 'Name is required');
-  }
+  const fields = readNew(req.body, NPC);
   const npc = await createNpc({ campaignId: req.membership.campaign.id, ...fields });
   await logActivity(req, 'npc', `New NPC: ${npc.name}`);
   res.status(201).json(npc);
@@ -46,7 +37,7 @@ router.get('/:npcId', requireMember, async (req, res) => {
 router.patch('/:npcId', requireMember, async (req, res) => {
   requireGm(req, 'edit NPCs');
   const npc = await findNpcInCampaign(req);
-  const changes = readFields(req.body ?? {}, NPC_FIELDS, 'NPC');
+  const changes = readChanges(req.body, NPC);
   if (Object.keys(changes).length === 0) {
     throw new HttpError(400, 'Send at least one field to change');
   }

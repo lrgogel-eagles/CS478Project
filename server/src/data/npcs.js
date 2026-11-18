@@ -28,10 +28,14 @@ function viewFor(npc, role) {
   return shared;
 }
 
-async function createNpc({ campaignId, ...fields }) {
+async function insertNpc(client, { campaignId, ...fields }) {
   const insert = buildInsert('npcs', { campaign_id: campaignId }, fields, EDITABLE_COLUMNS, 'NPC');
-  const { rows } = await query(insert.text, insert.values);
+  const { rows } = await client.query(insert.text, insert.values);
   return toNpc(rows[0]);
+}
+
+async function createNpc(fields) {
+  return insertNpc({ query }, fields);
 }
 
 async function findNpcById(id) {
@@ -63,4 +67,4 @@ async function deleteNpc(id) {
   return rowCount > 0;
 }
 
-module.exports = { viewFor, createNpc, findNpcById, listNpcs, countNpcsInCampaign, updateNpc, deleteNpc };
+module.exports = { viewFor, insertNpc, createNpc, findNpcById, listNpcs, countNpcsInCampaign, updateNpc, deleteNpc };

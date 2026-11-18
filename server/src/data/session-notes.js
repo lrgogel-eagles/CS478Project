@@ -21,13 +21,17 @@ function toSessionNote(row) {
   };
 }
 
-async function createSessionNote({ campaignId, authorId, title, body = '', sessionDate, isGmOnly = false }) {
-  const { rows } = await query(
+async function insertSessionNote(client, { campaignId, authorId, title, body = '', sessionDate, isGmOnly = false }) {
+  const { rows } = await client.query(
     `INSERT INTO session_notes (campaign_id, author_id, title, body, session_date, is_gm_only)
      VALUES ($1, $2, $3, $4, $5, $6) RETURNING *`,
     [campaignId, authorId, title.trim(), body, sessionDate, isGmOnly]
   );
   return toSessionNote(rows[0]);
+}
+
+async function createSessionNote(fields) {
+  return insertSessionNote({ query }, fields);
 }
 
 async function findSessionNoteById(id) {
@@ -62,4 +66,4 @@ async function deleteSessionNote(id) {
   return rowCount > 0;
 }
 
-module.exports = { createSessionNote, findSessionNoteById, listSessionNotes, updateSessionNote, deleteSessionNote };
+module.exports = { insertSessionNote, createSessionNote, findSessionNoteById, listSessionNotes, updateSessionNote, deleteSessionNote };

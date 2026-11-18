@@ -2,21 +2,10 @@ const express = require('express');
 const { createQuest, deleteQuest, findQuestById, listQuests, updateQuest } = require('../data/quests');
 const { countNpcsInCampaign } = require('../data/npcs');
 const { HttpError } = require('../http/errors');
-const { readBoolean, readChoice, readFields, readId, readIdList, readOptionalText, readText } = require('../http/input');
+const { readId } = require('../http/input');
+const { QUEST, readChanges, readNew } = require('../fields');
 const { requireMember, isGm, requireGm } = require('./membership');
 const { logActivity } = require('./activity');
-
-const STATUSES = ['OPEN', 'ACTIVE', 'COMPLETED', 'FAILED'];
-const MAX_LINKED_NPCS = 50;
-
-const QUEST_FIELDS = new Map([
-  ['title', (value) => readText(value, 'Title', 120)],
-  ['description', (value) => readOptionalText(value, 'Description', 5000)],
-  ['status', (value) => readChoice(value, 'Status', STATUSES)],
-  ['reward', (value) => readOptionalText(value, 'Reward', 200)],
-  ['isGmOnly', (value) => readBoolean(value, 'isGmOnly')],
-  ['npcIds', (value) => readIdList(value, 'npcIds', MAX_LINKED_NPCS)],
-]);
 
 const router = express.Router({ mergeParams: true });
 
@@ -41,10 +30,7 @@ router.get('/', requireMember, async (req, res) => {
 
 router.post('/', requireMember, async (req, res) => {
   requireGm(req, 'add quests');
-  const fields = readFields(req.body ?? {}, QUEST_FIELDS, 'quest');
-  if (fields.title === undefined) {
-    throw new HttpError(400, 'Title is required');
-  }
+  const fields = readNew(req.body, QUEST);
   await checkNpcsBelong(req, fields.npcIds);
   const quest = await createQuest({ campaignId: req.membership.campaign.id, ...fields });
   await logActivity(req, 'quest', `New quest: ${quest.title}`, { gmOnly: quest.isGmOnly });
@@ -58,7 +44,7 @@ router.get('/:questId', requireMember, async (req, res) => {
 router.patch('/:questId', requireMember, async (req, res) => {
   requireGm(req, 'edit quests');
   const quest = await findQuestInCampaign(req);
-  const changes = readFields(req.body ?? {}, QUEST_FIELDS, 'quest');
+  const changes = readChanges(req.body, QUEST);
   if (Object.keys(changes).length === 0) {
     throw new HttpError(400, 'Send at least one field to change');
   }
