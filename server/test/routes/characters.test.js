@@ -185,3 +185,32 @@ test('a character sheet at every upper limit is saved as sent', async () => {
   expect(res.status).toBe(201);
   expect(res.body).toMatchObject(sheet);
 });
+
+test('the owner deletes their character and it leaves the list', async () => {
+  const { sam, keep } = await tableWithTwoPlayers();
+  const made = await createCharacter(sam, keep, thorne);
+  const res = await request(app).delete(`${charactersPath(keep)}/${made.body.id}`).set('Authorization', sam.auth);
+  expect(res.status).toBe(204);
+  const list = await request(app).get(charactersPath(keep)).set('Authorization', sam.auth);
+  expect(list.body).toEqual([]);
+});
+
+test("the GM can delete a player's character, but another player can't", async () => {
+  const { mira, sam, alex, keep } = await tableWithTwoPlayers();
+  const made = await createCharacter(sam, keep, thorne);
+  const path = `${charactersPath(keep)}/${made.body.id}`;
+  const blocked = await request(app).delete(path).set('Authorization', alex.auth);
+  expect(blocked.status).toBe(403);
+  expect(blocked.body).toEqual({ error: "Only the character's owner or the GM can delete it" });
+  const res = await request(app).delete(path).set('Authorization', mira.auth);
+  expect(res.status).toBe(204);
+});
+
+test('deleting a character that is already gone returns 404', async () => {
+  const { sam, keep } = await tableWithTwoPlayers();
+  const made = await createCharacter(sam, keep, thorne);
+  const path = `${charactersPath(keep)}/${made.body.id}`;
+  await request(app).delete(path).set('Authorization', sam.auth);
+  const res = await request(app).delete(path).set('Authorization', sam.auth);
+  expect(res.status).toBe(404);
+});

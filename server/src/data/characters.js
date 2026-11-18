@@ -58,4 +58,9 @@ async function updateCharacter(id, changes) {
   return rows.length > 0 ? toCharacter(rows[0]) : undefined;
 }
 
-module.exports = { createCharacter, findCharacterById, listCharactersInCampaign, updateCharacter };
+async function deleteCharacter(id) {
+  const { rowCount } = await query('DELETE FROM characters WHERE id = $1', [id]);
+  return rowCount > 0;
+}
+
+module.exports = { createCharacter, findCharacterById, listCharactersInCampaign, updateCharacter, deleteCharacter };

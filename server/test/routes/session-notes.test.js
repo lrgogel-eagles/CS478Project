@@ -155,3 +155,20 @@ test('editing a note with no fields returns 400', async () => {
   const res = await editNote(mira, keep, note, {});
   expect(res.status).toBe(400);
 });
+
+test('the GM deletes a note and players stop seeing it', async () => {
+  const { mira, sam, keep } = await tableWithPlayer();
+  const made = await writeNote(mira, keep, { title: 'Session 1', sessionDate: '2026-10-17' });
+  const res = await request(app).delete(`${notesPath(keep)}/${made.body.id}`).set('Authorization', mira.auth);
+  expect(res.status).toBe(204);
+  const list = await listNotes(sam, keep);
+  expect(list.body).toEqual([]);
+});
+
+test("a player can't delete a note", async () => {
+  const { mira, sam, keep } = await tableWithPlayer();
+  const made = await writeNote(mira, keep, { title: 'Session 1', sessionDate: '2026-10-17' });
+  const res = await request(app).delete(`${notesPath(keep)}/${made.body.id}`).set('Authorization', sam.auth);
+  expect(res.status).toBe(403);
+  expect(res.body).toEqual({ error: 'Only the GM can delete session notes' });
+});

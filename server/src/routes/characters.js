@@ -1,5 +1,5 @@
 const express = require('express');
-const { createCharacter, findCharacterById, listCharactersInCampaign, updateCharacter } = require('../data/characters');
+const { createCharacter, deleteCharacter, findCharacterById, listCharactersInCampaign, updateCharacter } = require('../data/characters');
 const { HttpError } = require('../http/errors');
 const { readFields, readId, readOptionalText, readText, readWholeNumber } = require('../http/input');
 const { requireMember } = require('./membership');
@@ -56,11 +56,15 @@ router.get('/:characterId', requireMember, async (req, res) => {
   res.json(await findCharacterInCampaign(req));
 });
 
+function requireOwnerOrGm(req, character, action) {
+  if (character.ownerId !== req.user.id && req.membership.role !== 'GM') {
+    throw new HttpError(403, `Only the character's owner or the GM can ${action} it`);
+  }
+}
+
 router.patch('/:characterId', requireMember, async (req, res) => {
   const character = await findCharacterInCampaign(req);
-  if (character.ownerId !== req.user.id && req.membership.role !== 'GM') {
-    throw new HttpError(403, "Only the character's owner or the GM can edit it");
-  }
+  requireOwnerOrGm(req, character, 'edit');
   const changes = readFields(req.body ?? {}, CHARACTER_FIELDS, 'character');
   if (Object.keys(changes).length === 0) {
     throw new HttpError(400, 'Send at least one field to change');
@@ -70,6 +74,13 @@ router.patch('/:characterId', requireMember, async (req, res) => {
     throw new HttpError(404, 'Character not found');
   }
   res.json(updated);
+});
+
+router.delete('/:characterId', requireMember, async (req, res) => {
+  const character = await findCharacterInCampaign(req);
+  requireOwnerOrGm(req, character, 'delete');
+  await deleteCharacter(character.id);
+  res.status(204).end();
 });
 
 module.exports = router;

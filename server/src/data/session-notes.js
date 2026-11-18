@@ -57,4 +57,9 @@ async function updateSessionNote(id, changes) {
   return rows.length > 0 ? toSessionNote(rows[0]) : undefined;
 }
 
-module.exports = { createSessionNote, findSessionNoteById, listSessionNotes, updateSessionNote };
+async function deleteSessionNote(id) {
+  const { rowCount } = await query('DELETE FROM session_notes WHERE id = $1', [id]);
+  return rowCount > 0;
+}
+
+module.exports = { createSessionNote, findSessionNoteById, listSessionNotes, updateSessionNote, deleteSessionNote };

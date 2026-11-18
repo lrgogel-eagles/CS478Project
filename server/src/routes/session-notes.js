@@ -1,5 +1,5 @@
 const express = require('express');
-const { createSessionNote, findSessionNoteById, listSessionNotes, updateSessionNote } = require('../data/session-notes');
+const { createSessionNote, deleteSessionNote, findSessionNoteById, listSessionNotes, updateSessionNote } = require('../data/session-notes');
 const { HttpError } = require('../http/errors');
 const { readBoolean, readDate, readFields, readId, readOptionalText, readText } = require('../http/input');
 const { requireMember } = require('./membership');
@@ -68,6 +68,13 @@ router.patch('/:noteId', requireMember, async (req, res) => {
     throw new HttpError(404, 'Session note not found');
   }
   res.json(updated);
+});
+
+router.delete('/:noteId', requireMember, async (req, res) => {
+  requireGm(req, 'delete session notes');
+  const note = await findNoteInCampaign(req);
+  await deleteSessionNote(note.id);
+  res.status(204).end();
 });
 
 module.exports = router;
