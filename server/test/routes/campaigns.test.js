@@ -9,6 +9,8 @@ const campaignShape = {
   name: 'Sunken Keep',
   description: '',
   inviteCode: expect.any(String),
+  sessionStatus: 'LOBBY',
+  sessionNumber: 0,
   createdAt: expect.any(String),
 };
 

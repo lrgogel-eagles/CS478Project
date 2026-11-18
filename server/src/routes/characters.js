@@ -15,6 +15,7 @@ const { HttpError } = require('../http/errors');
 const { readChoice, readFields, readOptionalText, readText, readWholeNumber } = require('../http/input');
 const { requireMember } = require('./membership');
 const { findCharacterInCampaign, requireOwnerOrGm } = require('./character-access');
+const { logActivity } = require('./activity');
 const inventory = require('./inventory');
 
 const NAME_MAX_LENGTH = 60;
@@ -64,6 +65,7 @@ router.post('/', requireMember, async (req, res) => {
     throw new HttpError(400, 'Name is required');
   }
   const character = await createCharacter({ campaignId: req.membership.campaign.id, ownerId: req.user.id, ...fields });
+  await logActivity(req, 'character', `${req.user.displayName} made a character: ${character.name}`);
   res.status(201).json(character);
 });
 
@@ -95,6 +97,9 @@ router.post('/:characterId/hit-points', requireMember, async (req, res) => {
   if (!updated) {
     throw new HttpError(404, 'Character not found');
   }
+  const hp = updated.maxHitPoints > 0 ? `${updated.hitPoints}/${updated.maxHitPoints}` : `${updated.hitPoints}`;
+  const what = { damage: `took ${amount} damage`, heal: `healed ${amount}`, temp: `has ${amount} temporary HP`, set: `was set to ${amount} HP` }[action];
+  await logActivity(req, 'hp', `${updated.name} ${what} (${hp} HP)`);
   res.json(updated);
 });
 

@@ -3,6 +3,7 @@ const { createEvent, deleteEvent, findEventById, listEvents, updateEvent } = req
 const { HttpError } = require('../http/errors');
 const { readBoolean, readDateTime, readFields, readId, readOptionalText, readText } = require('../http/input');
 const { requireMember, isGm, requireGm } = require('./membership');
+const { logActivity } = require('./activity');
 
 const EVENT_FIELDS = new Map([
   ['title', (value) => readText(value, 'Title', 120)],
@@ -43,7 +44,9 @@ router.post('/', requireMember, async (req, res) => {
     }
   }
   checkTimes(fields.startsAt, fields.endsAt);
-  res.status(201).json(await createEvent({ campaignId: req.membership.campaign.id, ...fields }));
+  const event = await createEvent({ campaignId: req.membership.campaign.id, ...fields });
+  await logActivity(req, 'event', `Scheduled: ${event.title}`, { gmOnly: event.isGmOnly });
+  res.status(201).json(event);
 });
 
 router.get('/:eventId', requireMember, async (req, res) => {

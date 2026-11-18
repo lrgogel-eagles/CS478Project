@@ -3,6 +3,7 @@ const { createSessionNote, deleteSessionNote, findSessionNoteById, listSessionNo
 const { HttpError } = require('../http/errors');
 const { readBoolean, readDate, readFields, readId, readOptionalText, readText } = require('../http/input');
 const { requireMember, isGm, requireGm } = require('./membership');
+const { logActivity } = require('./activity');
 
 const TITLE_MAX_LENGTH = 120;
 const BODY_MAX_LENGTH = 20000;
@@ -39,6 +40,7 @@ router.post('/', requireMember, async (req, res) => {
     throw new HttpError(400, 'Session date is required');
   }
   const note = await createSessionNote({ campaignId: req.membership.campaign.id, authorId: req.user.id, ...fields });
+  await logActivity(req, 'note', `New session note: ${note.title}`, { gmOnly: note.isGmOnly });
   res.status(201).json(note);
 });
 

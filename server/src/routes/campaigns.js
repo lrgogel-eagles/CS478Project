@@ -1,5 +1,6 @@
 const express = require('express');
-const { createCampaign, findCampaignByInviteCode, listCampaignsForUser, listMembers, addPlayer, replaceInviteCode } = require('../data/campaigns');
+const { createCampaign, findCampaignByInviteCode, listCampaignsForUser, addPlayer, replaceInviteCode } = require('../data/campaigns');
+const { recordActivity } = require('../data/activity');
 const { withNewInviteCode } = require('../invite-codes');
 const { HttpError } = require('../http/errors');
 const { readText, readOptionalText } = require('../http/input');
@@ -10,6 +11,7 @@ const sessionNotes = require('./session-notes');
 const quests = require('./quests');
 const npcs = require('./npcs');
 const calendar = require('./calendar');
+const session = require('./session');
 
 const NAME_MAX_LENGTH = 80;
 const DESCRIPTION_MAX_LENGTH = 2000;
@@ -35,6 +37,7 @@ router.post('/join', async (req, res) => {
     throw new HttpError(404, 'No campaign has that invite code');
   }
   await addPlayer(campaign.id, req.user.id);
+  await recordActivity({ campaignId: campaign.id, userId: req.user.id, kind: 'members', message: `${req.user.displayName} joined the campaign` });
   res.status(201).json({ campaign, role: 'PLAYER' });
 });
 
@@ -42,9 +45,6 @@ router.get('/:id', requireMember, (req, res) => {
   res.json(req.membership);
 });
 
-router.get('/:id/members', requireMember, async (req, res) => {
-  res.json(await listMembers(req.membership.campaign.id));
-});
 
 router.post('/:id/invite-code', requireMember, async (req, res) => {
   if (req.membership.role !== 'GM') {
@@ -63,5 +63,6 @@ router.use('/:id/rolls', rolls);
 router.use('/:id/quests', quests);
 router.use('/:id/npcs', npcs);
 router.use('/:id/events', calendar);
+router.use('/:id', session);
 
 module.exports = router;

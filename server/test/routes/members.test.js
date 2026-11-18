@@ -14,9 +14,9 @@ test('a member sees everyone at the table, GM first, then players in the order t
   const res = await request(app).get(`/api/campaigns/${keep.id}/members`).set('Authorization', alex.auth);
   expect(res.status).toBe(200);
   expect(res.body).toEqual([
-    { userId: mira.user.id, displayName: 'mira', role: 'GM', joinedAt: expect.any(String) },
-    { userId: sam.user.id, displayName: 'sam', role: 'PLAYER', joinedAt: expect.any(String) },
-    { userId: alex.user.id, displayName: 'alex', role: 'PLAYER', joinedAt: expect.any(String) },
+    { userId: mira.user.id, displayName: 'mira', role: 'GM', isReady: false, joinedAt: expect.any(String) },
+    { userId: sam.user.id, displayName: 'sam', role: 'PLAYER', isReady: false, joinedAt: expect.any(String) },
+    { userId: alex.user.id, displayName: 'alex', role: 'PLAYER', isReady: false, joinedAt: expect.any(String) },
   ]);
 });
 

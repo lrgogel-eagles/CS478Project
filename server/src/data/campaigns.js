@@ -7,6 +7,8 @@ function toCampaign(row) {
     name: row.name,
     description: row.description,
     inviteCode: row.invite_code,
+    sessionStatus: row.session_status,
+    sessionNumber: row.session_number,
     createdAt: row.created_at,
   };
 }
@@ -71,13 +73,54 @@ async function findRole(campaignId, userId) {
 
 async function listMembers(campaignId) {
   const { rows } = await query(
-    `SELECT u.id, u.display_name, m.role, m.joined_at FROM memberships m
+    `SELECT u.id, u.display_name, m.role, m.is_ready, m.joined_at FROM memberships m
      JOIN users u ON u.id = m.user_id
      WHERE m.campaign_id = $1
      ORDER BY m.role, m.joined_at`,
     [campaignId]
   );
-  return rows.map((row) => ({ userId: row.id, displayName: row.display_name, role: row.role, joinedAt: row.joined_at }));
+  return rows.map((row) => ({ userId: row.id, displayName: row.display_name, role: row.role, isReady: row.is_ready, joinedAt: row.joined_at }));
+}
+
+async function setReady(campaignId, userId, isReady) {
+  const { rowCount } = await query("UPDATE memberships SET is_ready = $3 WHERE campaign_id = $1 AND user_id = $2 AND role = 'PLAYER'", [
+    campaignId,
+    userId,
+    isReady,
+  ]);
+  return rowCount > 0;
+}
+
+async function changeSessionStatus(campaignId, status) {
+  return withTransaction(async (client) => {
+    const { rows } = await client.query('SELECT session_status FROM campaigns WHERE id = $1 FOR UPDATE', [campaignId]);
+    if (rows.length === 0) {
+      return { campaign: undefined };
+    }
+    const current = rows[0].session_status;
+    if (status === 'ACTIVE' && current !== 'ACTIVE') {
+      const waiting = await client.query(
+        `SELECT u.display_name FROM memberships m JOIN users u ON u.id = m.user_id
+         WHERE m.campaign_id = $1 AND m.role = 'PLAYER' AND NOT m.is_ready
+         ORDER BY m.joined_at`,
+        [campaignId]
+      );
+      if (waiting.rows.length > 0) {
+        return { notReady: waiting.rows.map((row) => row.display_name) };
+      }
+      await client.query('UPDATE campaigns SET session_number = session_number + 1 WHERE id = $1', [campaignId]);
+    }
+    if (status !== 'ACTIVE' && current === 'ACTIVE') {
+      await client.query('UPDATE memberships SET is_ready = false WHERE campaign_id = $1', [campaignId]);
+    }
+    const updated = await client.query('UPDATE campaigns SET session_status = $2 WHERE id = $1 RETURNING *', [campaignId, status]);
+    return { campaign: toCampaign(updated.rows[0]), started: status === 'ACTIVE' && current !== 'ACTIVE', ended: status !== 'ACTIVE' && current === 'ACTIVE' };
+  });
+}
+
+async function removePlayer(campaignId, userId) {
+  const { rowCount } = await query("DELETE FROM memberships WHERE campaign_id = $1 AND user_id = $2 AND role = 'PLAYER'", [campaignId, userId]);
+  return rowCount > 0;
 }
 
 async function replaceInviteCode(campaignId, inviteCode) {
@@ -105,6 +148,9 @@ module.exports = {
   addPlayer,
   findRole,
   listMembers,
+  setReady,
+  changeSessionStatus,
+  removePlayer,
   replaceInviteCode,
   deleteCampaign,
 };

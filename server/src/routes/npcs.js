@@ -3,6 +3,7 @@ const { createNpc, deleteNpc, findNpcById, listNpcs, updateNpc, viewFor } = requ
 const { HttpError } = require('../http/errors');
 const { readFields, readId, readOptionalText, readText } = require('../http/input');
 const { requireMember, requireGm } = require('./membership');
+const { logActivity } = require('./activity');
 
 const NPC_FIELDS = new Map([
   ['name', (value) => readText(value, 'Name', 80)],
@@ -33,7 +34,9 @@ router.post('/', requireMember, async (req, res) => {
   if (fields.name === undefined) {
     throw new HttpError(400, 'Name is required');
   }
-  res.status(201).json(await createNpc({ campaignId: req.membership.campaign.id, ...fields }));
+  const npc = await createNpc({ campaignId: req.membership.campaign.id, ...fields });
+  await logActivity(req, 'npc', `New NPC: ${npc.name}`);
+  res.status(201).json(npc);
 });
 
 router.get('/:npcId', requireMember, async (req, res) => {

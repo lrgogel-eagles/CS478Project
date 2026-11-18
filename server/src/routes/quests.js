@@ -4,6 +4,7 @@ const { countNpcsInCampaign } = require('../data/npcs');
 const { HttpError } = require('../http/errors');
 const { readBoolean, readChoice, readFields, readId, readIdList, readOptionalText, readText } = require('../http/input');
 const { requireMember, isGm, requireGm } = require('./membership');
+const { logActivity } = require('./activity');
 
 const STATUSES = ['OPEN', 'ACTIVE', 'COMPLETED', 'FAILED'];
 const MAX_LINKED_NPCS = 50;
@@ -45,7 +46,9 @@ router.post('/', requireMember, async (req, res) => {
     throw new HttpError(400, 'Title is required');
   }
   await checkNpcsBelong(req, fields.npcIds);
-  res.status(201).json(await createQuest({ campaignId: req.membership.campaign.id, ...fields }));
+  const quest = await createQuest({ campaignId: req.membership.campaign.id, ...fields });
+  await logActivity(req, 'quest', `New quest: ${quest.title}`, { gmOnly: quest.isGmOnly });
+  res.status(201).json(quest);
 });
 
 router.get('/:questId', requireMember, async (req, res) => {
@@ -60,7 +63,11 @@ router.patch('/:questId', requireMember, async (req, res) => {
     throw new HttpError(400, 'Send at least one field to change');
   }
   await checkNpcsBelong(req, changes.npcIds);
-  res.json(await updateQuest(quest.id, changes));
+  const updated = await updateQuest(quest.id, changes);
+  if (changes.status !== undefined && changes.status !== quest.status) {
+    await logActivity(req, 'quest', `${updated.title} is now ${updated.status.toLowerCase()}`, { gmOnly: updated.isGmOnly });
+  }
+  res.json(updated);
 });
 
 router.delete('/:questId', requireMember, async (req, res) => {
