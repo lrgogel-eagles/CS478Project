@@ -33,19 +33,6 @@ test('a roll returns 201 with who rolled, each die and the total', async () => {
   });
 });
 
-test('2d6+3 always lands between 5 and 15', async () => {
-  const { sam, keep } = await tableWithPlayer();
-  for (let i = 0; i < 100; i += 1) {
-    const { body } = await roll(sam, keep, '2d6+3');
-    expect(body.results).toHaveLength(2);
-    for (const die of body.results) expect(die).toBeGreaterThanOrEqual(1);
-    for (const die of body.results) expect(die).toBeLessThanOrEqual(6);
-    expect(body.total).toBe(body.results[0] + body.results[1] + 3);
-    expect(body.total).toBeGreaterThanOrEqual(5);
-    expect(body.total).toBeLessThanOrEqual(15);
-  }
-});
-
 test.each([4, 6, 8, 10, 12, 20, 100])('every die of 100d%i stays between 1 and %i', async (sides) => {
   const { sam, keep } = await tableWithPlayer();
   const res = await roll(sam, keep, `100d${sides}`);

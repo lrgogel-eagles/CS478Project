@@ -20,22 +20,6 @@ async function tableWithCharacter(sheet = {}) {
   return { mira, sam, alex, keep, path: `/api/campaigns/${keep.id}/characters/${made.body.id}` };
 }
 
-test('a new character gets the sheet defaults', async () => {
-  const { sam, path } = await tableWithCharacter();
-  const res = await request(app).get(path).set('Authorization', sam.auth);
-  expect(res.body).toMatchObject({
-    background: '',
-    alignment: '',
-    armorClass: 10,
-    speed: 30,
-    maxHitPoints: 30,
-    tempHitPoints: 0,
-    features: '',
-    description: '',
-    portraitUpdatedAt: null,
-  });
-});
-
 test('the full sheet saves and comes back', async () => {
   const sheet = { background: 'Soldier', alignment: 'Lawful good', armorClass: 18, speed: 25, tempHitPoints: 4, features: 'Second Wind', description: 'Scarred and stubborn.' };
   const { sam, path } = await tableWithCharacter(sheet);

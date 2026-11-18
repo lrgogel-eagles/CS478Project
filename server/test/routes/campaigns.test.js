@@ -48,6 +48,8 @@ test('each new campaign gets its own invite code', async () => {
   const mira = await signUp('mira');
   const first = await startCampaign(mira, 'Sunken Keep');
   const second = await startCampaign(mira, 'Ashen Road');
+  expect(first.inviteCode).toMatch(/^[A-HJ-NP-Z2-9]{6}$/);
+  expect(second.inviteCode).toMatch(/^[A-HJ-NP-Z2-9]{6}$/);
   expect(first.inviteCode).not.toBe(second.inviteCode);
 });
 

@@ -1,5 +1,6 @@
 const request = require('supertest');
 const { useTestDatabase } = require('../helpers/database');
+const { query } = require('../../src/db/pool');
 const { app, signUp, startCampaign, joinCampaign } = require('../helpers/accounts');
 
 useTestDatabase();
@@ -37,6 +38,8 @@ test('the GM edits and removes items, but other players cannot', async () => {
   const blocked = await request(app).patch(path).set('Authorization', alex.auth).send({ quantity: 5 });
   expect(blocked.status).toBe(403);
   expect(blocked.body).toEqual({ error: "Only the character's owner or the GM can change its inventory" });
+  expect((await request(app).post(itemsPath).set('Authorization', alex.auth).send({ name: 'Torch' })).status).toBe(403);
+  expect((await request(app).delete(path).set('Authorization', alex.auth)).status).toBe(403);
   const edited = await request(app).patch(path).set('Authorization', mira.auth).send({ quantity: 5 });
   expect(edited.body.quantity).toBe(5);
   expect((await request(app).delete(path).set('Authorization', mira.auth)).status).toBe(204);
@@ -65,8 +68,10 @@ test('quantity and weight have to be sensible', async () => {
 test('deleting a character takes its inventory with it', async () => {
   const { sam, thorne, keep, itemsPath } = await tableWithCharacter();
   await request(app).post(itemsPath).set('Authorization', sam.auth).send({ name: 'Rope' });
-  await request(app).delete(`/api/campaigns/${keep.id}/characters/${thorne.id}`).set('Authorization', sam.auth);
-  expect((await request(app).get(itemsPath).set('Authorization', sam.auth)).status).toBe(404);
+  const res = await request(app).delete(`/api/campaigns/${keep.id}/characters/${thorne.id}`).set('Authorization', sam.auth);
+  expect(res.status).toBe(204);
+  const { rows } = await query('SELECT count(*)::int AS n FROM inventory_items WHERE character_id = $1', [thorne.id]);
+  expect(rows[0].n).toBe(0);
 });
 
 test("someone outside the campaign can't see a character's inventory", async () => {

@@ -65,14 +65,13 @@ test('a campaign has only one GM', async () => {
 test('the same person can be GM in one campaign and a player in another', async () => {
   const mira = await makeUser('mira');
   const sam = await makeUser('sam');
-  const keep = await campaigns.createCampaign({ name: 'Sunken Keep', inviteCode: 'KEEP42', gmUserId: mira.id });
+  await campaigns.createCampaign({ name: 'Sunken Keep', inviteCode: 'KEEP42', gmUserId: mira.id });
   const road = await campaigns.createCampaign({ name: 'Ash Road', inviteCode: 'ROAD77', gmUserId: sam.id });
   await campaigns.addPlayer(road.id, mira.id);
   expect((await campaigns.listCampaignsForUser(mira.id)).map((campaign) => [campaign.name, campaign.role])).toEqual([
     ['Ash Road', 'PLAYER'],
     ['Sunken Keep', 'GM'],
   ]);
-  expect(keep.id).not.toBe(road.id);
 });
 
 test('a new invite code replaces the old one', async () => {

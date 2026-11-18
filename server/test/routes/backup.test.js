@@ -80,6 +80,22 @@ test('importing an export makes a new campaign with everything in it, run by the
   expect({ ...again.body.campaign, npcs: [], quests: [] }).toEqual({ ...exported.body.campaign, npcs: [], quests: [] });
 });
 
+test('GM-only entries stay hidden from players after an import', async () => {
+  const { mira, base } = await fullCampaign();
+  await as(mira).post(`${base}/notes`, { title: 'GM prep', sessionDate: '2026-11-07', isGmOnly: true });
+  await as(mira).post(`${base}/events`, { title: 'Ambush', startsAt: '2026-11-21T18:00:00Z', endsAt: '2026-11-21T19:00:00Z', isGmOnly: true });
+  const exported = await as(mira).get(`${base}/export`);
+  const nadia = await signUp('nadia');
+  const imported = await as(nadia).post('/api/campaigns/import', exported.body);
+  const ola = await signUp('ola');
+  await joinCampaign(ola, imported.body.campaign);
+  const copy = `/api/campaigns/${imported.body.campaign.id}`;
+  expect((await as(ola).get(`${copy}/quests`)).body.map((quest) => quest.title)).toEqual(['Find the bell']);
+  expect((await as(ola).get(`${copy}/npcs`)).body[0]).not.toHaveProperty('gmNotes');
+  expect((await as(ola).get(`${copy}/notes`)).body.map((note) => note.title)).toEqual(['Session 1']);
+  expect((await as(ola).get(`${copy}/events`)).body.map((event) => event.title)).toEqual(['Market day']);
+});
+
 test('a bad entry stops the whole import and says where it is', async () => {
   const { mira, base } = await fullCampaign();
   const exported = await as(mira).get(`${base}/export`);

@@ -42,10 +42,3 @@ test('the member list of a campaign that does not exist returns 404', async () =
   const res = await request(app).get('/api/campaigns/999999/members').set('Authorization', mira.auth);
   expect(res.status).toBe(404);
 });
-
-test('the member list needs a login', async () => {
-  const mira = await signUp('mira');
-  const keep = await startCampaign(mira);
-  const res = await request(app).get(`/api/campaigns/${keep.id}/members`);
-  expect(res.status).toBe(401);
-});

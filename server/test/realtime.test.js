@@ -71,6 +71,23 @@ test('a roll reaches everyone watching the campaign as roll:new', async () => {
   expect(await heard).toEqual(JSON.parse(JSON.stringify(rolled.body)));
 });
 
+test('watchers of another campaign hear nothing', async () => {
+  const mira = await signUp('mira');
+  const keep = await startCampaign(mira, 'Sunken Keep');
+  const road = await startCampaign(mira, 'Ashen Road');
+  const socket = await watching(mira, road);
+  const keepWatcher = await watching(mira, keep);
+  const heard = [];
+  socket.on('roll:new', (roll) => heard.push(roll));
+  socket.on('campaign:changed', (change) => heard.push(change));
+  const keepHeard = new Promise((resolve) => keepWatcher.on('campaign:changed', (change) => change.area === 'npcs' && resolve(change)));
+  await request(app).post(`/api/campaigns/${keep.id}/rolls`).set('Authorization', mira.auth).send({ expression: 'd20' });
+  await request(app).post(`/api/campaigns/${keep.id}/npcs`).set('Authorization', mira.auth).send({ name: 'Maro' });
+  expect(await keepHeard).toEqual({ campaignId: keep.id, area: 'npcs' });
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  expect(heard).toEqual([]);
+});
+
 test('a change says which part of the campaign changed, without the data itself', async () => {
   const mira = await signUp('mira');
   const sam = await signUp('sam');
