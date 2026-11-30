@@ -17,7 +17,7 @@ async function seed() {
   const passwordHash = await hashPassword(DEMO_PASSWORD);
   await withTransaction(async (client) => {
     await client.query(sql);
-    await client.query("UPDATE users SET password_hash = $1 WHERE password_hash = '!'",[passwordHash]);
+    await client.query("UPDATE users SET password_hash = $1 WHERE password_hash = '!'", [passwordHash]);
   });
 }
 
