@@ -16,8 +16,15 @@ async function resetSchema() {
   await migrate();
 }
 
+const CLEAR_DATA = `
+  DELETE FROM campaigns;
+  DELETE FROM users;
+  SELECT setval(s.oid, 1, false) FROM pg_class s JOIN pg_namespace n ON n.oid = s.relnamespace
+  WHERE s.relkind = 'S' AND n.nspname = 'public';
+`;
+
 async function clearData() {
-  await query('TRUNCATE users, campaigns RESTART IDENTITY CASCADE');
+  await query(CLEAR_DATA);
 }
 
 function useTestDatabase() {
