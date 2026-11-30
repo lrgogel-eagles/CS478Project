@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
@@ -465,6 +465,12 @@ describe('Live updates', () => {
 });
 
 describe('Sidebar', () => {
+  afterEach(() => {
+    setToken(null);
+    sessionStorage.removeItem('ck_user');
+    window.history.pushState({}, '', '/');
+  });
+
   it('Live session opens the overview with the session controls', async () => {
     setToken('token');
     sessionStorage.setItem('ck_user', JSON.stringify(gwen));
@@ -475,7 +481,5 @@ describe('Sidebar', () => {
     await userEvent.click(screen.getByRole('link', { name: /Live session/ }));
     expect(screen.getByRole('link', { name: /Live session/ })).toHaveAttribute('aria-current', 'page');
     expect(screen.getByRole('button', { name: 'Start session' })).toBeInTheDocument();
-    setToken(null);
-    window.history.pushState({}, '', '/');
   });
 });
