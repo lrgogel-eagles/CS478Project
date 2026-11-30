@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { api, readJsonFile, request, setToken, whenLoggedOut } from '../api/client';
+import { api, downloadFile, readJsonFile, request, setToken, whenLoggedOut } from '../api/client';
 
 function respond(status: number, body?: unknown) {
   return vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(body === undefined ? null : JSON.stringify(body), { status }));
@@ -93,6 +93,31 @@ describe('api client', () => {
     const { options, headers } = sent(fetchMock);
     expect(options.body).toBe(image);
     expect(headers.has('Content-Type')).toBe(false);
+  });
+});
+
+describe('downloadFile', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+    Reflect.deleteProperty(URL, 'createObjectURL');
+    Reflect.deleteProperty(URL, 'revokeObjectURL');
+  });
+
+  it('saves under the server file name and frees the link only after the click', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout'] });
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('{}', { headers: { 'Content-Disposition': 'attachment; filename="crown.json"' } }));
+    const revoke = vi.fn();
+    Object.assign(URL, { createObjectURL: () => 'blob:crown', revokeObjectURL: revoke });
+    const saved: string[] = [];
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+      saved.push(this.download);
+    });
+    await downloadFile('/api/campaigns/7/export', 'campaign.json');
+    expect(saved).toEqual(['crown.json']);
+    expect(revoke).not.toHaveBeenCalled();
+    vi.runAllTimers();
+    expect(revoke).toHaveBeenCalledWith('blob:crown');
   });
 });
 

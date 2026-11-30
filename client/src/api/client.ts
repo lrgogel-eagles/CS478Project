@@ -107,7 +107,7 @@ export async function downloadFile(path: string, fallbackName: string) {
   link.href = url;
   link.download = match?.[1] ?? fallbackName;
   link.click();
-  URL.revokeObjectURL(url);
+  setTimeout(() => URL.revokeObjectURL(url), 0);
 }
 
 export async function readJsonFile(file: File, maxBytes: number) {
