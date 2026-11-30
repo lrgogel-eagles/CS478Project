@@ -150,7 +150,7 @@ describe('Workspace', () => {
     expect(await navigator.clipboard.readText()).toBe('CROWN7');
   });
 
-  it('only shows campaign export to the GM', async () => {
+  it('the GM can export the campaign', async () => {
     await open(crown());
     await userEvent.click(screen.getByRole('button', { name: 'Export campaign' }));
     expect(downloadFile).toHaveBeenCalledWith('/api/campaigns/7/export', 'campaign.json');
@@ -290,7 +290,7 @@ describe('Characters tab', () => {
     expect(lastRequest()).toEqual({ path: '/api/campaigns/7/characters/5/items/1', method: 'DELETE', body: undefined });
   });
 
-  it("only lets other players export someone else's character", async () => {
+  it("a player can export but not edit someone else's character", async () => {
     await open(crown({ role: 'PLAYER', characters: [seraphina] }), milo, '#characters');
     expect(screen.queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'damage' })).not.toBeInTheDocument();
@@ -360,11 +360,9 @@ describe('Quests and NPCs tabs', () => {
     expect(screen.getByLabelText('GM notes (only you can see these)')).toBeInTheDocument();
   });
 
-  it('shows players NPCs without GM notes or a form', async () => {
-    const { gmNotes, ...publicThorne } = thorne;
-    await open(crown({ role: 'PLAYER', npcs: [publicThorne] }), milo, '#npcs');
+  it('shows players NPCs without a form', async () => {
+    await open(crown({ role: 'PLAYER', npcs: [{ ...thorne, gmNotes: undefined }] }), milo, '#npcs');
     expect(screen.getByText('An old scholar')).toBeInTheDocument();
-    expect(screen.queryByText(gmNotes, { exact: false })).not.toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Add NPC' })).not.toBeInTheDocument();
   });
 });
