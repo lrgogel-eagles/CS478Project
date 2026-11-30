@@ -32,7 +32,23 @@ npm start
 
 Open http://localhost:3000. The server also prints its address on your local network so other people at the table can join from their own laptops.
 
-To try it with data, sign up, then use "Restore a saved campaign" on the campaigns page with `demo-campaigns/The-Shattered-Crown.campaign.json`. Characters can be imported from `demo-characters`.
+## Demo data
+
+To fill an empty database with sample accounts, run this after `db:migrate`:
+
+```
+npm run db:seed --prefix server
+```
+
+It adds a campaign called The Sunken Keep (invite code `KEEP42`) and three accounts, all with the password `demo1234`:
+
+- `gm@example.com`, the GM
+- `thorne@example.com`, a player
+- `pip@example.com`, a player
+
+The seed refuses to run if the database already has users.
+
+There's a second, larger demo campaign, The Shattered Crown. Log in, then use "Restore a saved campaign" on the campaigns page with `demo-campaigns/The-Shattered-Crown.campaign.json`. Characters can be imported from `demo-characters`.
 
 ## Working on the client
 
