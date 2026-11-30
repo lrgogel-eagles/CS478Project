@@ -17,7 +17,10 @@ const router = express.Router();
 let missingAccountHash;
 
 function missingAccountPasswordHash() {
-  missingAccountHash ??= hashPassword(MISSING_ACCOUNT_PASSWORD);
+  missingAccountHash ??= hashPassword(MISSING_ACCOUNT_PASSWORD).catch((error) => {
+    missingAccountHash = undefined;
+    throw error;
+  });
   return missingAccountHash;
 }
 

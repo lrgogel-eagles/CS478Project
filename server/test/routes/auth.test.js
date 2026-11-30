@@ -1,11 +1,15 @@
 const request = require('supertest');
 const { useTestDatabase } = require('../helpers/database');
 const { app, PASSWORD, signUp } = require('../helpers/accounts');
-const { verifyPassword } = require('../../src/auth/passwords');
+const { hashPassword, verifyPassword } = require('../../src/auth/passwords');
 
 jest.mock('../../src/auth/passwords', () => {
   const passwords = jest.requireActual('../../src/auth/passwords');
-  return { ...passwords, verifyPassword: jest.fn(passwords.verifyPassword) };
+  return {
+    ...passwords,
+    hashPassword: jest.fn(passwords.hashPassword),
+    verifyPassword: jest.fn(passwords.verifyPassword),
+  };
 });
 
 useTestDatabase();
@@ -55,6 +59,14 @@ test('log in with the wrong password returns 401', async () => {
   const res = await request(app).post('/api/auth/login').send({ email: 'mira@example.com', password: 'not-the-password' });
   expect(res.status).toBe(401);
   expect(res.body).toEqual({ error: expect.any(String) });
+});
+
+test('a failed dummy hash for an unknown email is retried on the next log in', async () => {
+  hashPassword.mockRejectedValueOnce(new Error('hash failed'));
+  const failed = await request(app).post('/api/auth/login').send({ email: 'nobody@example.com', password: PASSWORD });
+  expect(failed.status).toBe(500);
+  const retried = await request(app).post('/api/auth/login').send({ email: 'nobody@example.com', password: PASSWORD });
+  expect(retried.status).toBe(401);
 });
 
 test('log in with an unknown email returns 401', async () => {
