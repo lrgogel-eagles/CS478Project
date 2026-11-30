@@ -6,20 +6,28 @@ const { app, signUp } = require('../helpers/accounts');
 
 useTestDatabase();
 
-const SAMPLES = path.join(__dirname, '..', '..', '..', 'docs', 'samples');
+const ROOT = path.join(__dirname, '..', '..', '..');
 
-function sample(name) {
-  return JSON.parse(fs.readFileSync(path.join(SAMPLES, name), 'utf8'));
+function demoFile(folder, name) {
+  return JSON.parse(fs.readFileSync(path.join(ROOT, folder, name), 'utf8'));
 }
 
-test('the sample campaign and character import cleanly', async () => {
+test('the demo campaign and character import cleanly', async () => {
   const mira = await signUp('mira');
-  const campaign = await request(app).post('/api/campaigns/import').set('Authorization', mira.auth).send(sample('The-Shattered-Crown.campaign.json'));
-  expect(campaign.status).toBe(201);
-  const character = await request(app)
-    .post(`/api/campaigns/${campaign.body.campaign.id}/characters/import`)
+  const campaign = await request(app)
+    .post('/api/campaigns/import')
     .set('Authorization', mira.auth)
-    .send(sample('Seraphina-Vale.character.json'));
+    .send(demoFile('demo-campaigns', 'The-Shattered-Crown.campaign.json'));
+  expect(campaign.status).toBe(201);
+  expect(campaign.body.campaign.gameSystem).toBe('Dungeons & Dragons 5e');
+  const base = `/api/campaigns/${campaign.body.campaign.id}`;
+  const [npcs, quests] = await Promise.all(['npcs', 'quests'].map((area) => request(app).get(`${base}/${area}`).set('Authorization', mira.auth)));
+  const thorne = npcs.body.find((npc) => npc.name === 'Archivist Thorne');
+  expect(quests.body.find((quest) => quest.title === 'The Missing Archivist').npcIds).toEqual([thorne.id]);
+  const character = await request(app)
+    .post(`${base}/characters/import`)
+    .set('Authorization', mira.auth)
+    .send(demoFile('demo-characters', 'Seraphina-Vale.character.json'));
   expect(character.status).toBe(201);
   expect(character.body.name).toBe('Seraphina Vale');
 });
