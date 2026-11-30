@@ -24,13 +24,18 @@ async function authenticate(socket, next) {
 function watchCampaigns(socket) {
   socket.on('campaign:watch', async (campaignId, ack) => {
     const reply = typeof ack === 'function' ? ack : () => {};
-    const role = Number.isInteger(campaignId) ? await findRole(campaignId, socket.data.userId) : undefined;
-    if (!role) {
-      reply({ ok: false, error: 'You are not in this campaign' });
-      return;
+    try {
+      const role = Number.isInteger(campaignId) ? await findRole(campaignId, socket.data.userId) : undefined;
+      if (!role) {
+        reply({ ok: false, error: 'You are not in this campaign' });
+        return;
+      }
+      await socket.join(roomFor(campaignId));
+      reply({ ok: true });
+    } catch (err) {
+      console.error(`Watching campaign ${campaignId} failed:`, err.message);
+      reply({ ok: false, error: 'Live updates are unavailable right now' });
     }
-    await socket.join(roomFor(campaignId));
-    reply({ ok: true });
   });
   socket.on('campaign:unwatch', (campaignId) => {
     socket.leave(roomFor(campaignId));

@@ -4,6 +4,12 @@ const { io: connect } = require('socket.io-client');
 const { useTestDatabase } = require('./helpers/database');
 const { app, signUp, startCampaign, joinCampaign } = require('./helpers/accounts');
 const { attachRealtime, closeRealtime } = require('../src/realtime');
+const { findRole } = require('../src/data/campaigns');
+
+jest.mock('../src/data/campaigns', () => {
+  const campaigns = jest.requireActual('../src/data/campaigns');
+  return { ...campaigns, findRole: jest.fn(campaigns.findRole) };
+});
 
 useTestDatabase();
 
@@ -58,6 +64,21 @@ test("someone outside the campaign can't watch it", async () => {
   const socket = open(stranger);
   await once(socket, 'connect');
   expect(await socket.emitWithAck('campaign:watch', keep.id)).toEqual({ ok: false, error: 'You are not in this campaign' });
+});
+
+test('a database error while watching is answered instead of crashing the server', async () => {
+  const mira = await signUp('mira');
+  const keep = await startCampaign(mira);
+  const logged = jest.spyOn(console, 'error').mockImplementation(() => {});
+  findRole.mockRejectedValueOnce(new Error('connection lost'));
+  const socket = open(mira);
+  await once(socket, 'connect');
+  const reply = await socket.timeout(4000).emitWithAck('campaign:watch', keep.id);
+  const errors = logged.mock.calls.slice();
+  logged.mockRestore();
+  expect(reply).toEqual({ ok: false, error: 'Live updates are unavailable right now' });
+  expect(errors).toEqual([[`Watching campaign ${keep.id} failed:`, 'connection lost']]);
+  await watching(mira, keep);
 });
 
 test('a roll reaches everyone watching the campaign as roll:new', async () => {
