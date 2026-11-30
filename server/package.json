@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "start": "node src/index.js",
-    "test": "jest --runInBand --testTimeout=60000",
+    "test": "jest --runInBand --testTimeout=15000",
     "db:migrate": "node src/db/migrate.js",
     "db:seed": "node src/db/seed.js",
     "dice:models": "node scripts/install-dice-models.js"
