@@ -29,6 +29,9 @@ pipeline {
 
         stage('Unit Tests') {
             steps {
+                dir('client') {
+                    bat 'npm test'
+                }
                 dir('server') {
                     withCredentials([string(credentialsId: 'campaign-keeper-test-db', variable: 'DATABASE_URL')]) {
                         bat 'npm test -- --runInBand'
@@ -38,6 +41,9 @@ pipeline {
         }
 
         stage('Deploy') {
+            environment {
+                DATABASE_URL = credentials('campaign-keeper-db')
+            }
             steps {
                 powershell '''
                     $ErrorActionPreference = 'Stop'
@@ -46,7 +52,8 @@ pipeline {
                     $serverDir = Join-Path $deployRoot 'server'
                     $entry = [IO.Path]::Combine($serverDir, 'src', 'index.js')
                     $pidFile = Join-Path $deployRoot 'server.pid'
-                    New-Item -ItemType Directory -Force -Path $clientDir, $serverDir, (Join-Path $serverDir 'data') | Out-Null
+                    $secretFile = Join-Path $deployRoot 'jwt-secret.txt'
+                    New-Item -ItemType Directory -Force -Path $clientDir, $serverDir | Out-Null
 
                     if (Test-Path $pidFile) {
                         $previousId = [int](Get-Content -LiteralPath $pidFile -Raw)
@@ -70,14 +77,26 @@ pipeline {
                     }
 
                     Copy-BuildDirectory 'client/dist' (Join-Path $clientDir 'dist')
-                    foreach ($folder in @('src', 'public', 'node_modules')) {
+                    foreach ($folder in @('src', 'db', 'public', 'node_modules')) {
                         Copy-BuildDirectory "server/$folder" (Join-Path $serverDir $folder)
                     }
                     Copy-Item -LiteralPath 'server/package.json' -Destination $serverDir -Force
 
+                    if (!(Test-Path -LiteralPath $secretFile)) {
+                        $bytes = New-Object byte[] 48
+                        [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)
+                        Set-Content -LiteralPath $secretFile -Value ([Convert]::ToBase64String($bytes)) -NoNewline
+                    }
+                    $env:JWT_SECRET = Get-Content -LiteralPath $secretFile -Raw
                     $env:PORT = $env:DEMO_PORT
                     $env:JENKINS_NODE_COOKIE = 'campaign-keeper-demo'
                     $node = (Get-Command node.exe).Source
+
+                    & $node ([IO.Path]::Combine($serverDir, 'src', 'db', 'migrate.js'))
+                    if ($LASTEXITCODE -ne 0) {
+                        throw "Database migration failed (exit $LASTEXITCODE)"
+                    }
+
                     $stdout = Join-Path $deployRoot 'server.log'
                     $stderr = Join-Path $deployRoot 'server-error.log'
                     $process = Start-Process -FilePath $node -ArgumentList ('"' + $entry + '"') -WorkingDirectory $serverDir -RedirectStandardOutput $stdout -RedirectStandardError $stderr -PassThru
