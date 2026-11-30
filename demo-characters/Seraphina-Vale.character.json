@@ -24,7 +24,7 @@
     "maxHitPoints": 44,
     "tempHitPoints": 6,
     "features": "Extra Attack\nHunter’s Mark\nCure Wounds\nPass Without Trace\nFavored Enemy: Undead\nSharpshooter",
-    "description": "Once a scout of the Moonwood, Seraphina now tracks the stolen Ember Crown. Her compass points toward ancient ruins, and she suspects the royal advisor is working with a necromancer. She trusts the party but has not revealed that her brother is among the missing.",
+    "description": "Once a scout of the Moonwood, Seraphina now tracks the stolen Ember Crown. Her compass points toward ancient ruins, and she suspects the royal adviser is working with a necromancer. She trusts the party but has not revealed that her brother is among the missing.",
     "items": [
       {
         "name": "Longbow +1",
