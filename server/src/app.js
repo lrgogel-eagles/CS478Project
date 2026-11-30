@@ -1,6 +1,7 @@
 const express = require('express');
 const authRoutes = require('./routes/auth');
 const campaignRoutes = require('./routes/campaigns');
+const diceRoutes = require('./routes/dice');
 const { requireUser } = require('./auth/require-user');
 const { handleUnknownRoute, handleError } = require('./http/errors');
 const { CAMPAIGN_FILE, CHARACTER_FILE } = require('./backup');
@@ -17,6 +18,7 @@ app.get('/api/health', (req, res) => {
 
 app.use('/api', authRoutes);
 app.use('/api/campaigns', requireUser, campaignRoutes);
+app.use('/api/dice', requireUser, diceRoutes);
 app.use(handleUnknownRoute);
 app.use(handleError);
 
