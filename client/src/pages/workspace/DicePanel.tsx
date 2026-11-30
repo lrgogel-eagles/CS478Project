@@ -1,21 +1,83 @@
-import type { Dispatch, FormEvent, SetStateAction } from 'react';
-import type { CampaignState, Section } from './types';
+import { FormEvent, useState } from 'react';
+import Die3D from '../../dice/Die3D';
+import type { CampaignRoll, CampaignState } from './types';
+
+const MAX_3D_DICE = 8;
+
 type Props = {
-    section: Section;
-    campaign: CampaignState;
-    count: number;
-    sides: number;
-    bonus: number;
-    lastRoll: {
-        rolls: number[];
-        sides: number;
-        total: number;
-    } | null;
-    setCount: Dispatch<SetStateAction<number>>;
-    setSides: Dispatch<SetStateAction<number>>;
-    setBonus: Dispatch<SetStateAction<number>>;
-    roll: (event: FormEvent) => Promise<void>;
+  campaign: CampaignState;
+  roll: (expression: string) => Promise<CampaignRoll | null>;
 };
-export function DicePanel({ section, campaign, count, sides, bonus, lastRoll, setCount, setSides, setBonus, roll }: Props) {
-    return <>{section === 'dice' && <div className="panel"><div className="section-title"><h3>Dice Roller</h3></div><form onSubmit={roll} className="d-flex gap-2 flex-wrap align-items-end"><label>Count<input type="number" className="form-control" min="1" max="20" value={count} onChange={e => setCount(Number(e.target.value))}/></label><label>Die<select className="form-select" value={sides} onChange={e => setSides(Number(e.target.value))}>{[4, 6, 8, 10, 12, 20, 100].map(n => <option key={n} value={n}>d{n}</option>)}</select></label><label>Bonus<input type="number" className="form-control" value={bonus} onChange={e => setBonus(Number(e.target.value))}/></label><button className="btn btn-primary">Roll</button></form>{lastRoll && <div className="mt-3"><h3>Total: {lastRoll.total}</h3><div className="d-flex flex-wrap">{lastRoll.rolls.map((n, i) => <div className="die" key={`${lastRoll.total}-${lastRoll.rolls.join("-")}-${i}`}><canvas width="148" height="148" className="dice-canvas" data-die3d={lastRoll.sides} data-key={`${i}-${n}`}/><strong>{n}</strong></div>)}</div></div>}<h3 className="h5 mt-4">Roll history</h3>{campaign.activity.filter(a => a.kind === 'dice').slice(-12).reverse().map(a => <p className="item" key={a.id}>{a.message}</p>)}</div>}</>;
+
+function rollText(roll: CampaignRoll) {
+  const modifier = roll.modifier === 0 ? '' : ` ${roll.modifier > 0 ? '+' : '-'} ${Math.abs(roll.modifier)}`;
+  return `${roll.displayName} rolled ${roll.expression}: ${roll.results.join(', ')}${modifier} = ${roll.total}`;
+}
+
+export function DicePanel({ campaign, roll }: Props) {
+  const [count, setCount] = useState(1);
+  const [sides, setSides] = useState(20);
+  const [bonus, setBonus] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const [lastRoll, setLastRoll] = useState<(CampaignRoll & { sides: number }) | null>(null);
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    const expression = `${count}d${sides}${bonus === 0 ? '' : bonus > 0 ? `+${bonus}` : bonus}`;
+    const result = await roll(expression);
+    setBusy(false);
+    if (result) setLastRoll({ ...result, sides });
+  }
+
+  return (
+    <div className="panel">
+      <div className="section-title">
+        <h3>Dice Roller</h3>
+      </div>
+      <form onSubmit={submit} className="d-flex gap-2 flex-wrap align-items-end">
+        <label>
+          Count
+          <input type="number" className="form-control" min="1" max="20" value={count} onChange={(e) => setCount(Number(e.target.value))} required />
+        </label>
+        <label>
+          Die
+          <select className="form-select" value={sides} onChange={(e) => setSides(Number(e.target.value))}>
+            {[4, 6, 8, 10, 12, 20, 100].map((n) => (
+              <option key={n} value={n}>
+                d{n}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Bonus
+          <input type="number" className="form-control" min="-100" max="100" value={bonus} onChange={(e) => setBonus(Number(e.target.value))} />
+        </label>
+        <button className="btn btn-primary" disabled={busy}>
+          {busy ? 'Rolling...' : 'Roll'}
+        </button>
+      </form>
+      {lastRoll && (
+        <div className="mt-3">
+          <h3>Total: {lastRoll.total}</h3>
+          <div className="d-flex flex-wrap">
+            {lastRoll.results.map((n, i) => (
+              <div className="die" key={`${lastRoll.id}-${i}`} style={{ '--die-index': i } as React.CSSProperties}>
+                {lastRoll.results.length <= MAX_3D_DICE && <Die3D sides={lastRoll.sides} value={n} />}
+                <strong aria-label={`Die ${i + 1}: ${n}`}>{n}</strong>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+      <h3 className="h5 mt-4">Roll history</h3>
+      {campaign.rolls.length === 0 && <p>No rolls yet. Everyone in the campaign sees rolls here as they happen.</p>}
+      {campaign.rolls.map((r) => (
+        <p className="item" key={r.id}>
+          {rollText(r)}
+        </p>
+      ))}
+    </div>
+  );
 }
