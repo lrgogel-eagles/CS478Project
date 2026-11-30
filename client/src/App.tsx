@@ -7,10 +7,10 @@ import Workspace from './pages/Workspace';
 import type { Section } from './pages/workspace/types';
 import './style.css';
 
-const campaignLinks: [Section, string, string][] = [
+const campaignLinks: [Section | 'session', string, string][] = [
   ['overview', '◈', 'Overview'],
   ['characters', '♙', 'Characters'],
-  ['dice', '✧', 'Live session'],
+  ['session', '✧', 'Live session'],
   ['quests', '⚑', 'Quests'],
   ['npcs', '☺', 'NPCs'],
   ['notes', '▤', 'Notes'],

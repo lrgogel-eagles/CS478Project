@@ -4,7 +4,8 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { AuthProvider } from '../auth';
 import Workspace from '../pages/Workspace';
-import { downloadFile, request, type User } from '../api/client';
+import { downloadFile, request, setToken, type User } from '../api/client';
+import App from '../App';
 import { loadCampaign } from '../api/campaign';
 import { watchCampaign } from '../api/live';
 import type { CampaignState, Character } from '../pages/workspace/types';
@@ -460,5 +461,21 @@ describe('Live updates', () => {
     const { unmount } = await open(crown());
     unmount();
     expect(stop).toHaveBeenCalled();
+  });
+});
+
+describe('Sidebar', () => {
+  it('Live session opens the overview with the session controls', async () => {
+    setToken('token');
+    sessionStorage.setItem('ck_user', JSON.stringify(gwen));
+    vi.mocked(loadCampaign).mockResolvedValue(crown());
+    window.history.pushState({}, '', '/campaigns/7#characters');
+    render(<App />);
+    await screen.findByRole('heading', { name: 'The Shattered Crown' });
+    await userEvent.click(screen.getByRole('link', { name: /Live session/ }));
+    expect(screen.getByRole('link', { name: /Live session/ })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('button', { name: 'Start session' })).toBeInTheDocument();
+    setToken(null);
+    window.history.pushState({}, '', '/');
   });
 });
