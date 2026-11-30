@@ -1,6 +1,12 @@
 const request = require('supertest');
 const { useTestDatabase } = require('../helpers/database');
 const { app, PASSWORD, signUp } = require('../helpers/accounts');
+const { verifyPassword } = require('../../src/auth/passwords');
+
+jest.mock('../../src/auth/passwords', () => {
+  const passwords = jest.requireActual('../../src/auth/passwords');
+  return { ...passwords, verifyPassword: jest.fn(passwords.verifyPassword) };
+});
 
 useTestDatabase();
 
@@ -54,6 +60,13 @@ test('log in with the wrong password returns 401', async () => {
 test('log in with an unknown email returns 401', async () => {
   const res = await request(app).post('/api/auth/login').send({ email: 'nobody@example.com', password: PASSWORD });
   expect(res.status).toBe(401);
+});
+
+test('log in with an unknown email still checks a password hash', async () => {
+  verifyPassword.mockClear();
+  await request(app).post('/api/auth/login').send({ email: 'nobody@example.com', password: PASSWORD });
+  expect(verifyPassword).toHaveBeenCalledTimes(1);
+  expect(verifyPassword).toHaveBeenCalledWith(PASSWORD, expect.stringMatching(/^scrypt\$N=\d+,r=8,p=1\$/));
 });
 
 test.each(['email', 'password'])('log in without %s returns 400', async (field) => {

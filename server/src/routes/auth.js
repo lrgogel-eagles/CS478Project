@@ -11,8 +11,15 @@ const EMAIL_SHAPE = /^[^\s@]+@[^\s@]+$/;
 const DISPLAY_NAME_MAX_LENGTH = 40;
 const PASSWORD_MIN_LENGTH = 6;
 const PASSWORD_MAX_LENGTH = 72;
+const MISSING_ACCOUNT_PASSWORD = 'no-account-has-this-password';
 
 const router = express.Router();
+let missingAccountHash;
+
+function missingAccountPasswordHash() {
+  missingAccountHash ??= hashPassword(MISSING_ACCOUNT_PASSWORD);
+  return missingAccountHash;
+}
 
 function readPassword(value) {
   if (typeof value !== 'string' || value === '') {
@@ -51,7 +58,9 @@ router.post('/auth/login', async (req, res) => {
   const email = readText(body.email, 'Email');
   const password = readPassword(body.password);
   const login = await findLoginByEmail(email);
-  if (!login || !(await verifyPassword(password, login.passwordHash))) {
+  const passwordHash = login ? login.passwordHash : await missingAccountPasswordHash();
+  const isPasswordRight = await verifyPassword(password, passwordHash);
+  if (!login || !isPasswordRight) {
     throw new HttpError(401, 'Wrong email or password');
   }
   res.json({ user: login.user, token: signToken(login.user.id) });
