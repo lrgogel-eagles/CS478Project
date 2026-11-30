@@ -33,6 +33,7 @@ const CAMPAIGN = defineRecord(
   [
     ['name', (value) => readText(value, 'Campaign name', 80)],
     ['description', (value) => readOptionalText(value, 'Description', 2000)],
+    ['gameSystem', (value) => readOptionalText(value, 'Game system', 60)],
   ],
   [['name', 'Campaign name']]
 );

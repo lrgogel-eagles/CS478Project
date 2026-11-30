@@ -8,6 +8,7 @@ const campaignShape = {
   id: expect.any(Number),
   name: 'Sunken Keep',
   description: '',
+  gameSystem: '',
   inviteCode: expect.any(String),
   sessionStatus: 'LOBBY',
   sessionNumber: 0,
@@ -32,11 +33,24 @@ test('a campaign keeps the description it was created with', async () => {
   expect(res.body.campaign.description).toBe('A drowned fortress.');
 });
 
+test('a campaign keeps its game system and shows it in the campaign list', async () => {
+  const mira = await signUp('mira');
+  const res = await request(app)
+    .post('/api/campaigns')
+    .set('Authorization', mira.auth)
+    .send({ name: 'Sunken Keep', gameSystem: ' D&D 5e ' });
+  expect(res.status).toBe(201);
+  expect(res.body.campaign.gameSystem).toBe('D&D 5e');
+  const list = await request(app).get('/api/campaigns').set('Authorization', mira.auth);
+  expect(list.body[0].gameSystem).toBe('D&D 5e');
+});
+
 test.each([
   ['no name', {}],
   ['an empty name', { name: '' }],
   ['a name over 80 characters', { name: 'k'.repeat(81) }],
   ['a description over 2000 characters', { name: 'Sunken Keep', description: 'd'.repeat(2001) }],
+  ['a game system over 60 characters', { name: 'Sunken Keep', gameSystem: 'g'.repeat(61) }],
 ])('creating a campaign with %s returns 400', async (_, body) => {
   const mira = await signUp('mira');
   const res = await request(app).post('/api/campaigns').set('Authorization', mira.auth).send(body);

@@ -27,8 +27,8 @@ router.get('/', async (req, res) => {
 });
 
 router.post('/', async (req, res) => {
-  const { name, description } = readNew(req.body, CAMPAIGN);
-  const campaign = await withNewInviteCode((inviteCode) => createCampaign({ name, description, inviteCode, gmUserId: req.user.id }));
+  const fields = readNew(req.body, CAMPAIGN);
+  const campaign = await withNewInviteCode((inviteCode) => createCampaign({ ...fields, inviteCode, gmUserId: req.user.id }));
   res.status(201).json({ campaign, role: 'GM' });
 });
 

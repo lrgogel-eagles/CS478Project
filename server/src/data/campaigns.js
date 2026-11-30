@@ -6,6 +6,7 @@ function toCampaign(row) {
     id: row.id,
     name: row.name,
     description: row.description,
+    gameSystem: row.game_system,
     inviteCode: row.invite_code,
     sessionStatus: row.session_status,
     sessionNumber: row.session_number,
@@ -13,15 +14,13 @@ function toCampaign(row) {
   };
 }
 
-async function insertCampaign(client, { name, description = '', inviteCode, gmUserId, sessionNumber = 0 }) {
+async function insertCampaign(client, { name, description = '', gameSystem = '', inviteCode, gmUserId, sessionNumber = 0 }) {
   let rows;
   try {
-    ({ rows } = await client.query('INSERT INTO campaigns (name, description, invite_code, session_number) VALUES ($1, $2, $3, $4) RETURNING *', [
-      name.trim(),
-      description.trim(),
-      inviteCode,
-      sessionNumber,
-    ]));
+    ({ rows } = await client.query(
+      'INSERT INTO campaigns (name, description, game_system, invite_code, session_number) VALUES ($1, $2, $3, $4, $5) RETURNING *',
+      [name.trim(), description.trim(), gameSystem.trim(), inviteCode, sessionNumber]
+    ));
   } catch (err) {
     if (isUniqueViolation(err, 'campaigns_invite_code_key')) {
       throw new InviteCodeTakenError(inviteCode, { cause: err });
