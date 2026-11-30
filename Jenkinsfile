@@ -34,7 +34,7 @@ pipeline {
                 }
                 dir('server') {
                     withCredentials([string(credentialsId: 'campaign-keeper-test-db', variable: 'DATABASE_URL')]) {
-                        bat 'npm test -- --runInBand'
+                        bat 'npm test'
                     }
                 }
             }
