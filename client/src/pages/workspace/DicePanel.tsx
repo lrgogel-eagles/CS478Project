@@ -30,6 +30,8 @@ export function DicePanel({ campaign, roll }: Props) {
     if (result) setLastRoll({ ...result, sides });
   }
 
+  const show3d = lastRoll !== null && lastRoll.results.length <= MAX_3D_DICE;
+
   return (
     <div className="panel">
       <div className="section-title">
@@ -59,12 +61,15 @@ export function DicePanel({ campaign, roll }: Props) {
         </button>
       </form>
       {lastRoll && (
-        <div className="mt-3">
-          <h3>Total: {lastRoll.total}</h3>
-          <div className="d-flex flex-wrap">
+        <div className="dice-tray">
+          <div className="dice-tray-heading">
+            <span>{lastRoll.expression}</span>
+            <strong className="dice-total">Total: {lastRoll.total}</strong>
+          </div>
+          <div className="dice-faces">
             {lastRoll.results.map((n, i) => (
-              <div className="die" key={`${lastRoll.id}-${i}`} style={{ '--die-index': i } as React.CSSProperties}>
-                {lastRoll.results.length <= MAX_3D_DICE && <Die3D sides={lastRoll.sides} value={n} />}
+              <div className={show3d ? 'die' : 'die flat'} key={`${lastRoll.id}-${i}`}>
+                {show3d && <Die3D sides={lastRoll.sides} value={n} />}
                 <strong aria-label={`Die ${i + 1}: ${n}`}>{n}</strong>
               </div>
             ))}

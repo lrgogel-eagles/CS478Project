@@ -120,7 +120,7 @@ export default function Campaigns() {
       </div>
       <div className="panel backup-panel">
         <h3>Restore a saved campaign</h3>
-        <p>Game Masters can import a campaign backup file. It becomes a new campaign with a new invite code.</p>
+        <p>Game Masters can import a campaign JSON backup and create a new lobby.</p>
         <input aria-label="Campaign backup JSON" type="file" accept=".json,application/json" onChange={importBackup} />
       </div>
     </div>

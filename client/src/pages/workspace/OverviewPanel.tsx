@@ -92,7 +92,7 @@ export function OverviewPanel({ campaign, userId, act }: Props) {
         <h3 className="h5 mt-4">Recent activity</h3>
         {campaign.activity.length === 0 && <p>Nothing has happened yet.</p>}
         {campaign.activity.slice(0, 12).map((a) => (
-          <p key={a.id} className="item">
+          <p key={a.id} className="item d-flex justify-content-between gap-3">
             <span>{a.message}</span>
             <small className="text-nowrap">{new Date(a.createdAt).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</small>
           </p>

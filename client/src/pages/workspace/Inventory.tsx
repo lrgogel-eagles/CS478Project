@@ -37,7 +37,7 @@ export function Inventory({ character, canEdit, act }: Props) {
               {item.name} ×{item.quantity}
               {item.weight > 0 && ` · ${item.weight} lb each`}
               {canEdit && (
-                <button className="btn btn-sm btn-link text-danger py-0" onClick={() => act(`${path}/${item.id}`, 'DELETE')} aria-label={`Remove ${item.name}`}>
+                <button className="btn btn-sm btn-link danger py-0" onClick={() => act(`${path}/${item.id}`, 'DELETE')} aria-label={`Remove ${item.name}`}>
                   remove
                 </button>
               )}
@@ -46,7 +46,7 @@ export function Inventory({ character, canEdit, act }: Props) {
         </ul>
       )}
       {canEdit && (
-        <form className="d-flex gap-2 flex-wrap align-items-center" onSubmit={add}>
+        <form className="d-flex gap-2 flex-wrap" onSubmit={add}>
           <input className="form-control form-control-sm" style={{ maxWidth: 180 }} aria-label="Item name" placeholder="Add an item" value={name} onChange={(e) => setName(e.target.value)} required maxLength={80} />
           <input className="form-control form-control-sm" style={{ width: 80 }} type="number" min="0" max="999999" aria-label="Quantity" value={quantity} onChange={(e) => setQuantity(Number(e.target.value))} />
           <input className="form-control form-control-sm" style={{ width: 90 }} type="number" min="0" step="0.1" aria-label="Weight in pounds" value={weight} onChange={(e) => setWeight(Number(e.target.value))} />

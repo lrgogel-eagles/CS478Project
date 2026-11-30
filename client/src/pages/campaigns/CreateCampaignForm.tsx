@@ -15,7 +15,7 @@ export function CreateCampaignForm({ create, name, system, description, setName,
     <form className="panel" onSubmit={create}>
       <div className="panel-icon">♛</div>
       <h3>Create a new campaign</h3>
-      <p>Fill in the details below to set up a campaign and get a code for players to join. You'll be its Game Master.</p>
+      <p>Fill in the details below to set up a campaign and get a code for players to join.</p>
       <label>
         Campaign title
         <input aria-label="Campaign name" placeholder="Enter your campaign title" value={name} onChange={(e) => setName(e.target.value)} required maxLength={80} />
