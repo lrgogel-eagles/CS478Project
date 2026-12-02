@@ -1,0 +1,67 @@
+{
+  "format": "campaign-keeper-character",
+  "version": 1,
+  "exportedAt": "2026-11-04T00:00:00.000Z",
+  "character": {
+    "name": "Seraphina Vale",
+    "race": "Wood Elf",
+    "charClass": "Ranger",
+    "level": 5,
+    "hitPoints": 37,
+    "abilityScores": {
+      "str": 12,
+      "dex": 18,
+      "con": 14,
+      "int": 11,
+      "wis": 16,
+      "cha": 10
+    },
+    "gold": 85,
+    "background": "Outlander",
+    "alignment": "Neutral Good",
+    "armorClass": 16,
+    "speed": 35,
+    "maxHitPoints": 44,
+    "tempHitPoints": 6,
+    "features": "Extra Attack\nHunter’s Mark\nCure Wounds\nPass Without Trace\nFavored Enemy: Undead\nSharpshooter",
+    "description": "Once a scout of the Moonwood, Seraphina now tracks the stolen Ember Crown. Her compass points toward ancient ruins, and she suspects the royal adviser is working with a necromancer. She trusts the party but has not revealed that her brother is among the missing.",
+    "items": [
+      {
+        "name": "Longbow +1",
+        "quantity": 1,
+        "weight": 0
+      },
+      {
+        "name": "Arrow",
+        "quantity": 40,
+        "weight": 0
+      },
+      {
+        "name": "Twin daggers",
+        "quantity": 1,
+        "weight": 0
+      },
+      {
+        "name": "Leather armor",
+        "quantity": 1,
+        "weight": 0
+      },
+      {
+        "name": "Healing potion",
+        "quantity": 2,
+        "weight": 0
+      },
+      {
+        "name": "Explorer pack",
+        "quantity": 1,
+        "weight": 0
+      },
+      {
+        "name": "Silver compass",
+        "quantity": 1,
+        "weight": 0
+      }
+    ],
+    "portrait": null
+  }
+}

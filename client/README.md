@@ -1,26 +1,32 @@
-# Campaign Keeper client (Phase I)
+# Campaign Keeper Client
 
-React + TypeScript + Bootstrap + Fetch API, with Vitest page tests.
+React and TypeScript frontend for Campaign Keeper.
 
-## Start
+## Development
 
-```bash
+Start the backend separately (see the main README), then run:
+
+```powershell
 cd client
 npm install
 npm run dev
 ```
 
-Open http://localhost:5173. Backend API is proxied to http://localhost:3000; change `vite.config.ts` if needed.
+Open http://localhost:5173. The development server forwards `/api`, `/socket.io` and `/dice-models` to http://localhost:3000.
 
-## Test
+## Build and tests
 
-```bash
-npm test
+```powershell
 npm run build
+npm test
 ```
 
-## API
+## Layout
 
-`src/api/client.ts` calls the routes listed on the wiki's API Routes page. `LIMITS` in the same file holds the database's length limits, and the inputs use them.
+- `src/api/client.ts` has the fetch wrapper and the login, campaign and dice calls. The login token is kept in session storage and sent as a Bearer header.
+- `src/api/campaign.ts` loads everything a campaign page needs.
+- `src/api/live.ts` joins the campaign over Socket.IO and reloads when someone else changes something.
+- `src/pages/workspace` has the campaign tabs: overview, characters, quests, NPCs, notes, events and the live session dice.
+- `src/dice` draws the 3D dice with three.js.
 
-Pages are `/login`, `/campaigns` and `/campaigns/:id/dice`. If you aren't logged in you get sent to `/login`.
+The application includes account pages, campaign management, a campaign workspace, and a dice roller.

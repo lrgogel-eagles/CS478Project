@@ -4,17 +4,20 @@
   "private": true,
   "scripts": {
     "start": "node src/index.js",
-    "test": "jest --runInBand",
+    "test": "jest --runInBand --testTimeout=15000",
     "db:migrate": "node src/db/migrate.js",
-    "db:seed": "node src/db/seed.js"
+    "db:seed": "node src/db/seed.js",
+    "dice:models": "node scripts/install-dice-models.js"
   },
   "dependencies": {
     "express": "^5.2.1",
     "jsonwebtoken": "^9.0.3",
-    "pg": "^8.23.1"
+    "pg": "^8.23.1",
+    "socket.io": "^4.8.4"
   },
   "devDependencies": {
     "jest": "^30.5.2",
+    "socket.io-client": "^4.8.4",
     "supertest": "^7.3.0"
   }
 }

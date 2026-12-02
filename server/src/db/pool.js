@@ -15,6 +15,7 @@ function readDatabaseUrl() {
 function getPool() {
   if (!pool) {
     pool = new Pool({ connectionString: readDatabaseUrl() });
+    pool.on('error', (err) => console.error('Lost an idle database connection:', err.message));
   }
   return pool;
 }

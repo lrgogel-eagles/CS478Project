@@ -1,197 +1,133 @@
+export const ROUTES = {
+  login: '/api/auth/login',
+  signup: '/api/auth/register',
+  campaigns: '/api/campaigns',
+  join: '/api/campaigns/join',
+  importCampaign: '/api/campaigns/import',
+  roll: '/api/dice/roll',
+};
+
 export type Role = 'GM' | 'PLAYER';
+
+export type SessionStatus = 'LOBBY' | 'ACTIVE' | 'ENDED';
 
 export type User = {
   id: number;
   email: string;
   displayName: string;
-  createdAt: string;
 };
 
-export type Campaign = {
+export type CampaignInfo = {
   id: number;
   name: string;
   description: string;
+  gameSystem: string;
   inviteCode: string;
-  createdAt: string;
+  sessionStatus: SessionStatus;
+  sessionNumber: number;
 };
 
+export type Campaign = CampaignInfo & { role: Role };
+
 export type Membership = {
-  campaign: Campaign;
+  campaign: CampaignInfo;
   role: Role;
 };
 
 export type Roll = {
-  id: number;
-  campaignId: number;
-  userId: number;
-  displayName: string;
   expression: string;
   results: number[];
   modifier: number;
   total: number;
-  rolledAt: string;
 };
 
-export type Session = {
-  user: User;
+type Session = {
   token: string;
+  user: User;
 };
 
-export const LIMITS = {
-  email: 254,
-  displayName: 40,
-  passwordMin: 6,
-  passwordMax: 72,
-  campaignName: 80,
-  inviteCode: 20,
-  expression: 40,
-  recentRolls: 20,
-} as const;
+const TIMEOUT_MS = 15000;
+const UPLOAD_TIMEOUT_MS = 60000;
 
-export const ROUTES = {
-  register: '/api/auth/register',
-  login: '/api/auth/login',
-  campaigns: '/api/campaigns',
-  join: '/api/campaigns/join',
-  campaign: (id: number) => `/api/campaigns/${id}`,
-  rolls: (id: number) => `/api/campaigns/${id}/rolls`,
-} as const;
-
-const TOKEN_KEY = 'ck_token';
-const TIMEOUT_MS = 10_000;
-
-let token = sessionStorage.getItem(TOKEN_KEY);
+let token = sessionStorage.getItem('ck_token');
+let loggedOut: (() => void) | undefined;
 
 export function setToken(value: string | null) {
   token = value;
-  if (value) sessionStorage.setItem(TOKEN_KEY, value);
-  else sessionStorage.removeItem(TOKEN_KEY);
+  if (value) sessionStorage.setItem('ck_token', value);
+  else sessionStorage.removeItem('ck_token');
 }
 
 export function getToken() {
   return token;
 }
 
-export function errorText(error: unknown) {
-  return error instanceof Error ? error.message : String(error);
+export function whenLoggedOut(handler: () => void) {
+  loggedOut = handler;
 }
 
-function isObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-function isInteger(value: unknown): value is number {
-  return Number.isInteger(value);
-}
-
-function isText(value: unknown): value is string {
-  return typeof value === 'string';
-}
-
-function isRole(value: unknown): value is Role {
-  return value === 'GM' || value === 'PLAYER';
-}
-
-export function isUser(value: unknown): value is User {
-  return isObject(value) && isInteger(value.id) && isText(value.email) && isText(value.displayName) && isText(value.createdAt);
-}
-
-function isCampaign(value: unknown): value is Campaign {
-  return (
-    isObject(value) &&
-    isInteger(value.id) &&
-    isText(value.name) &&
-    isText(value.description) &&
-    isText(value.inviteCode) &&
-    isText(value.createdAt)
-  );
-}
-
-function isRoll(value: unknown): value is Roll {
-  return (
-    isObject(value) &&
-    isInteger(value.id) &&
-    isInteger(value.campaignId) &&
-    isInteger(value.userId) &&
-    isText(value.displayName) &&
-    isText(value.expression) &&
-    Array.isArray(value.results) &&
-    value.results.every(isInteger) &&
-    isInteger(value.modifier) &&
-    isInteger(value.total) &&
-    isText(value.rolledAt)
-  );
-}
-
-function unexpected(what: string): never {
-  throw new Error(`The server sent back an unexpected ${what}.`);
-}
-
-function readSession(data: unknown): Session {
-  if (!isObject(data) || !isUser(data.user) || !isText(data.token)) return unexpected('login response');
-  return { user: data.user, token: data.token };
-}
-
-function readMembership(data: unknown): Membership {
-  if (!isObject(data) || !isCampaign(data.campaign) || !isRole(data.role)) return unexpected('campaign');
-  return { campaign: data.campaign, role: data.role };
-}
-
-function readCampaignList(data: unknown): Membership[] {
-  if (!Array.isArray(data)) return unexpected('campaign list');
-  return data.map((item: unknown) => {
-    if (!isObject(item)) return unexpected('campaign list');
-    const { role } = item;
-    if (!isRole(role) || !isCampaign(item)) return unexpected('campaign list');
-    const { id, name, description, inviteCode, createdAt } = item;
-    return { campaign: { id, name, description, inviteCode, createdAt }, role };
-  });
-}
-
-function readRoll(data: unknown): Roll {
-  if (!isRoll(data)) return unexpected('roll');
-  return data;
-}
-
-function readRollList(data: unknown): Roll[] {
-  if (!Array.isArray(data) || !data.every(isRoll)) return unexpected('roll list');
-  return data;
-}
-
-async function readBody(response: Response): Promise<unknown> {
-  const type = response.headers.get('Content-Type') ?? '';
-  if (!type.includes('application/json')) return undefined;
-  const body: unknown = await response.json();
-  return body;
-}
-
-async function send(method: 'GET' | 'POST', path: string, body?: unknown): Promise<unknown> {
-  const headers = new Headers();
-  if (body !== undefined) headers.set('Content-Type', 'application/json');
+async function send(path: string, options: RequestInit = {}) {
+  const isFile = options.body instanceof Blob;
+  const isUpload = isFile || path.endsWith('/import');
+  const headers = new Headers(options.headers);
+  if (options.body && !isFile) headers.set('Content-Type', 'application/json');
   if (token) headers.set('Authorization', `Bearer ${token}`);
-  const response = await fetch(path, {
-    method,
-    headers,
-    body: body === undefined ? undefined : JSON.stringify(body),
-    signal: AbortSignal.timeout(TIMEOUT_MS),
-  }).catch((cause: unknown) => {
-    throw new Error("Couldn't reach the server. Check that it's running.", { cause });
-  });
-  const data = await readBody(response);
-  if (!response.ok) {
-    throw new Error(isObject(data) && isText(data.error) ? data.error : `Request failed (${response.status})`);
+  let response: Response;
+  try {
+    response = await fetch(path, { ...options, headers, signal: AbortSignal.timeout(isUpload ? UPLOAD_TIMEOUT_MS : TIMEOUT_MS) });
+  } catch {
+    throw new Error("Couldn't reach the server. Check that it's running.");
   }
-  return data;
+  if (response.status === 401 && token) {
+    setToken(null);
+    loggedOut?.();
+  }
+  if (!response.ok) {
+    const body = await response.json().catch(() => ({}));
+    throw new Error(body.error || `Request failed (${response.status})`);
+  }
+  return response;
 }
+
+export async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
+  const response = await send(path, options);
+  if (response.status === 204) return undefined as T;
+  return response.json();
+}
+
+export async function fetchImage(path: string) {
+  return (await send(path)).blob();
+}
+
+export async function downloadFile(path: string, fallbackName: string) {
+  const response = await send(path);
+  const match = /filename="([^"]+)"/.exec(response.headers.get('Content-Disposition') ?? '');
+  const url = URL.createObjectURL(await response.blob());
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = match?.[1] ?? fallbackName;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 0);
+}
+
+export async function readJsonFile(file: File, maxBytes: number) {
+  if (file.size > maxBytes) throw new Error(`That file is too big. The limit is ${Math.round(maxBytes / 1024 / 1024)} MB.`);
+  try {
+    return JSON.parse(await file.text());
+  } catch {
+    throw new Error("That file isn't valid JSON.");
+  }
+}
+
+const post = <T>(url: string, data: unknown) => request<T>(url, { method: 'POST', body: JSON.stringify(data) });
 
 export const api = {
-  register: (displayName: string, email: string, password: string) =>
-    send('POST', ROUTES.register, { email, password, displayName }).then(readSession),
-  login: (email: string, password: string) => send('POST', ROUTES.login, { email, password }).then(readSession),
-  campaigns: () => send('GET', ROUTES.campaigns).then(readCampaignList),
-  campaign: (id: number) => send('GET', ROUTES.campaign(id)).then(readMembership),
-  createCampaign: (name: string) => send('POST', ROUTES.campaigns, { name }).then(readMembership),
-  joinCampaign: (inviteCode: string) => send('POST', ROUTES.join, { inviteCode }).then(readMembership),
-  rolls: (campaignId: number) => send('GET', `${ROUTES.rolls(campaignId)}?limit=${LIMITS.recentRolls}`).then(readRollList),
-  roll: (campaignId: number, expression: string) => send('POST', ROUTES.rolls(campaignId), { expression }).then(readRoll),
+  login: (email: string, password: string) => post<Session>(ROUTES.login, { email, password }),
+  signup: (name: string, email: string, password: string) => post<Session>(ROUTES.signup, { email, password, displayName: name }),
+  campaigns: () => request<Campaign[]>(ROUTES.campaigns),
+  createCampaign: (data: { name: string; system: string; description: string }) =>
+    post<Membership>(ROUTES.campaigns, { name: data.name, gameSystem: data.system, description: data.description }),
+  importCampaign: (backup: unknown) => post<Membership>(ROUTES.importCampaign, backup),
+  joinCampaign: (inviteCode: string) => post<Membership>(ROUTES.join, { inviteCode }),
+  roll: (notation: string) => post<Roll>(ROUTES.roll, { expression: notation }),
 };

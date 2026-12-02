@@ -1,0 +1,57 @@
+const express = require('express');
+const { createSessionNote, deleteSessionNote, findSessionNoteById, listSessionNotes, updateSessionNote } = require('../data/session-notes');
+const { HttpError } = require('../http/errors');
+const { readId } = require('../http/input');
+const { NOTE, readChanges, readNew } = require('../fields');
+const { requireMember, isGm, requireGm } = require('./membership');
+const { logActivity } = require('./activity');
+
+const router = express.Router({ mergeParams: true });
+
+async function findNoteInCampaign(req) {
+  const id = readId(req.params.noteId);
+  const note = id === undefined ? undefined : await findSessionNoteById(id);
+  if (!note || note.campaignId !== req.membership.campaign.id || (note.isGmOnly && !isGm(req))) {
+    throw new HttpError(404, 'Session note not found');
+  }
+  return note;
+}
+
+router.get('/', requireMember, async (req, res) => {
+  res.json(await listSessionNotes(req.membership.campaign.id, { includeGmOnly: isGm(req) }));
+});
+
+router.post('/', requireMember, async (req, res) => {
+  requireGm(req, 'write session notes');
+  const fields = readNew(req.body, NOTE);
+  const note = await createSessionNote({ campaignId: req.membership.campaign.id, authorId: req.user.id, ...fields });
+  await logActivity(req, 'note', `New session note: ${note.title}`, { gmOnly: note.isGmOnly });
+  res.status(201).json(note);
+});
+
+router.get('/:noteId', requireMember, async (req, res) => {
+  res.json(await findNoteInCampaign(req));
+});
+
+router.patch('/:noteId', requireMember, async (req, res) => {
+  requireGm(req, 'edit session notes');
+  const note = await findNoteInCampaign(req);
+  const changes = readChanges(req.body, NOTE);
+  if (Object.keys(changes).length === 0) {
+    throw new HttpError(400, 'Send at least one field to change');
+  }
+  const updated = await updateSessionNote(note.id, changes);
+  if (!updated) {
+    throw new HttpError(404, 'Session note not found');
+  }
+  res.json(updated);
+});
+
+router.delete('/:noteId', requireMember, async (req, res) => {
+  requireGm(req, 'delete session notes');
+  const note = await findNoteInCampaign(req);
+  await deleteSessionNote(note.id);
+  res.status(204).end();
+});
+
+module.exports = router;

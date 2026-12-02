@@ -1,0 +1,221 @@
+{
+  "format": "campaign-keeper-campaign",
+  "version": 1,
+  "exportedAt": "2026-11-04T00:00:00.000Z",
+  "campaign": {
+    "name": "The Shattered Crown",
+    "description": "Storms started the night the Ember Crown went missing. Find the thief before the solstice.",
+    "gameSystem": "Dungeons & Dragons 5e",
+    "sessionNumber": 2,
+    "characters": [
+      {
+        "name": "Seraphina Vale",
+        "race": "Wood Elf",
+        "charClass": "Ranger",
+        "level": 5,
+        "hitPoints": 37,
+        "abilityScores": {
+          "str": 12,
+          "dex": 18,
+          "con": 14,
+          "int": 11,
+          "wis": 16,
+          "cha": 10
+        },
+        "gold": 0,
+        "background": "",
+        "alignment": "",
+        "armorClass": 16,
+        "speed": 35,
+        "maxHitPoints": 44,
+        "tempHitPoints": 6,
+        "features": "Hunter’s Mark\nCure Wounds\nExtra Attack",
+        "description": "A royal scout tracking the stolen Ember Crown.",
+        "items": [
+          {
+            "name": "Longbow",
+            "quantity": 1,
+            "weight": 0
+          },
+          {
+            "name": "Twin daggers",
+            "quantity": 1,
+            "weight": 0
+          },
+          {
+            "name": "Healing potion",
+            "quantity": 2,
+            "weight": 0
+          },
+          {
+            "name": "Ancient compass",
+            "quantity": 1,
+            "weight": 0
+          }
+        ],
+        "portrait": null
+      },
+      {
+        "name": "Brom Ironvale",
+        "race": "Mountain Dwarf",
+        "charClass": "Fighter",
+        "level": 5,
+        "hitPoints": 42,
+        "abilityScores": {
+          "str": 18,
+          "dex": 10,
+          "con": 16,
+          "int": 9,
+          "wis": 12,
+          "cha": 11
+        },
+        "gold": 0,
+        "background": "",
+        "alignment": "",
+        "armorClass": 18,
+        "speed": 25,
+        "maxHitPoints": 52,
+        "tempHitPoints": 0,
+        "features": "Second Wind\nAction Surge\nExtra Attack",
+        "description": "A former royal guard seeking redemption.",
+        "items": [
+          {
+            "name": "Warhammer",
+            "quantity": 1,
+            "weight": 0
+          },
+          {
+            "name": "Shield",
+            "quantity": 1,
+            "weight": 0
+          },
+          {
+            "name": "Chain mail",
+            "quantity": 1,
+            "weight": 0
+          },
+          {
+            "name": "Smithing kit",
+            "quantity": 1,
+            "weight": 0
+          }
+        ],
+        "portrait": null
+      },
+      {
+        "name": "Lyra Ashford",
+        "race": "Human",
+        "charClass": "Wizard",
+        "level": 5,
+        "hitPoints": 22,
+        "abilityScores": {
+          "str": 8,
+          "dex": 14,
+          "con": 12,
+          "int": 18,
+          "wis": 13,
+          "cha": 12
+        },
+        "gold": 0,
+        "background": "",
+        "alignment": "",
+        "armorClass": 13,
+        "speed": 30,
+        "maxHitPoints": 28,
+        "tempHitPoints": 0,
+        "features": "Fireball\nMage Armor\nDetect Magic\nMisty Step",
+        "description": "A scholar who suspects the crown is part of an ancient seal.",
+        "items": [
+          {
+            "name": "Spellbook",
+            "quantity": 1,
+            "weight": 0
+          },
+          {
+            "name": "Arcane focus",
+            "quantity": 1,
+            "weight": 0
+          },
+          {
+            "name": "Scroll of protection",
+            "quantity": 1,
+            "weight": 0
+          }
+        ],
+        "portrait": null
+      }
+    ],
+    "npcs": [
+      {
+        "id": 1,
+        "name": "Archivist Thorne",
+        "description": "An old scholar who kept the royal star charts. He went missing the night the crown was stolen.",
+        "location": "Ruined observatory",
+        "gmNotes": "He knows the seal can only be broken on the solstice."
+      },
+      {
+        "id": 2,
+        "name": "Adviser Corvin",
+        "description": "The queen's adviser. Calm, polite and always nearby when the party reports in.",
+        "location": "Royal palace",
+        "gmNotes": "The real thief. He staged the theft to reach the seal under the observatory."
+      }
+    ],
+    "quests": [
+      {
+        "title": "Find the Ember Crown",
+        "description": "Follow the stolen crown from the royal vault to the ruined observatory.",
+        "status": "ACTIVE",
+        "reward": "",
+        "isGmOnly": false,
+        "npcIds": []
+      },
+      {
+        "title": "The Missing Archivist",
+        "description": "Locate Archivist Thorne before the cult reaches him.",
+        "status": "ACTIVE",
+        "reward": "",
+        "isGmOnly": false,
+        "npcIds": [1]
+      },
+      {
+        "title": "A Debt in Stonebridge",
+        "description": "Earn the trust of the bridge wardens.",
+        "status": "COMPLETED",
+        "reward": "",
+        "isGmOnly": false,
+        "npcIds": []
+      }
+    ],
+    "notes": [
+      {
+        "title": "Previously on The Shattered Crown",
+        "body": "The party found a silver key beneath Stonebridge and discovered a map marked with three stars.",
+        "sessionDate": "2026-11-01",
+        "isGmOnly": false
+      },
+      {
+        "title": "GM Secret: The True Thief",
+        "body": "The royal adviser staged the theft to break the seal beneath the observatory. Reveal this only after the party finds the coded ledger.",
+        "sessionDate": "2026-11-01",
+        "isGmOnly": true
+      }
+    ],
+    "events": [
+      {
+        "title": "Session 3: The Ruined Observatory",
+        "description": "Explore the observatory and investigate the star map.",
+        "startsAt": "2026-11-12T19:00:00-06:00",
+        "endsAt": "2026-11-12T23:00:00-06:00",
+        "isGmOnly": false
+      },
+      {
+        "title": "Winter Solstice",
+        "description": "The ancient seal weakens at midnight.",
+        "startsAt": "2026-12-21T19:00:00-06:00",
+        "endsAt": "2026-12-21T23:00:00-06:00",
+        "isGmOnly": false
+      }
+    ]
+  }
+}
