@@ -92,9 +92,6 @@ function Shell() {
             <span className="ck-eyebrow">TABLETOP CAMPAIGN MANAGEMENT</span>
             <div className="ck-top-title">Your next adventure awaits.</div>
           </div>
-          <span className="ck-connection">
-            <span className="ck-online-dot" /> LOCAL EDITION
-          </span>
         </header>
         <main className="ck-main">
           <Routes>
