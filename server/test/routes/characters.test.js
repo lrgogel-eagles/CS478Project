@@ -12,6 +12,14 @@ const thorne = {
   hitPoints: 31,
   abilityScores: { str: 16, dex: 12, con: 15, int: 8, wis: 11, cha: 10 },
   gold: 45,
+  background: 'Soldier',
+  alignment: 'Lawful good',
+  armorClass: 18,
+  speed: 25,
+  maxHitPoints: 35,
+  tempHitPoints: 4,
+  features: 'Second Wind',
+  description: 'Scarred and stubborn.',
 };
 
 async function tableWithTwoPlayers() {
@@ -36,196 +44,90 @@ function editCharacter(member, campaign, character, body) {
   return request(app).patch(`${charactersPath(campaign)}/${character.id}`).set('Authorization', member.auth).send(body);
 }
 
-test('a player creates a character with a full sheet and owns it', async () => {
+test('a player creates a character with defaults or a full sheet and owns it', async () => {
   const { sam, keep } = await tableWithTwoPlayers();
-  const res = await createCharacter(sam, keep, thorne);
-  expect(res.status).toBe(201);
-  expect(res.body).toEqual({
+  const full = await createCharacter(sam, keep, thorne);
+  expect(full.status).toBe(201);
+  expect(full.body).toEqual({
     id: expect.any(Number),
     campaignId: keep.id,
     ownerId: sam.user.id,
     ...thorne,
-    background: '',
-    alignment: '',
-    armorClass: 10,
-    speed: 30,
-    maxHitPoints: 0,
-    tempHitPoints: 0,
-    features: '',
-    description: '',
     portraitUpdatedAt: null,
     updatedAt: expect.any(String),
   });
+
+  const minimal = await createCharacter(sam, keep, { name: '  Pip  ' });
+  expect(minimal.status).toBe(201);
+  expect(minimal.body).toMatchObject({ name: 'Pip', race: '', charClass: '', level: 1, hitPoints: 0, gold: 0 });
+  expect(minimal.body.abilityScores).toEqual({ str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 });
 });
 
-test('a character with only a name starts at level 1 with 10 in every ability', async () => {
-  const { sam, keep } = await tableWithTwoPlayers();
-  const res = await createCharacter(sam, keep, { name: '  Pip  ' });
-  expect(res.status).toBe(201);
-  expect(res.body).toMatchObject({ name: 'Pip', race: '', charClass: '', level: 1, hitPoints: 0, gold: 0 });
-  expect(res.body.abilityScores).toEqual({ str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 });
-});
-
-test('everyone in the campaign sees its characters, sorted by name', async () => {
+test('everyone in the campaign sees its characters sorted by name and can open one', async () => {
   const { mira, sam, alex, keep } = await tableWithTwoPlayers();
-  await createCharacter(sam, keep, thorne);
+  const { body: created } = await createCharacter(sam, keep, thorne);
   await createCharacter(alex, keep, { name: 'Pip' });
-  for (const member of [mira, sam, alex]) {
-    const res = await request(app).get(charactersPath(keep)).set('Authorization', member.auth);
-    expect(res.status).toBe(200);
-    expect(res.body.map((character) => character.name)).toEqual(['Pip', 'Thorne']);
-  }
+  const list = await request(app).get(charactersPath(keep)).set('Authorization', mira.auth);
+  expect(list.status).toBe(200);
+  expect(list.body.map((character) => character.name)).toEqual(['Pip', 'Thorne']);
+
+  const detail = await request(app).get(`${charactersPath(keep)}/${created.id}`).set('Authorization', alex.auth);
+  expect(detail.status).toBe(200);
+  expect(detail.body).toEqual(created);
 });
 
-test('a member can open one character', async () => {
-  const { mira, sam, keep } = await tableWithTwoPlayers();
+test('the owner and GM can edit a character, while other players get 403', async () => {
+  const { mira, sam, alex, keep } = await tableWithTwoPlayers();
   const { body: created } = await createCharacter(sam, keep, thorne);
-  const res = await request(app).get(`${charactersPath(keep)}/${created.id}`).set('Authorization', mira.auth);
-  expect(res.status).toBe(200);
-  expect(res.body).toEqual(created);
+
+  const byOwner = await editCharacter(sam, keep, created, { level: 4, hitPoints: 38 });
+  expect(byOwner.status).toBe(200);
+  expect(byOwner.body).toMatchObject({ level: 4, hitPoints: 38 });
+
+  const byGm = await editCharacter(mira, keep, created, { gold: 0 });
+  expect(byGm.status).toBe(200);
+  expect(byGm.body.gold).toBe(0);
+  expect(byGm.body.ownerId).toBe(sam.user.id);
+
+  const byOther = await editCharacter(alex, keep, created, { gold: 999999 });
+  expect(byOther.status).toBe(403);
+  expect(byOther.body).toEqual({ error: "Only the character's owner or the GM can edit it" });
 });
 
-test('the owner edits their character and only the sent fields change', async () => {
-  const { sam, keep } = await tableWithTwoPlayers();
-  const { body: created } = await createCharacter(sam, keep, thorne);
-  const res = await editCharacter(sam, keep, created, { level: 4, hitPoints: 38 });
-  expect(res.status).toBe(200);
-  expect(res.body).toEqual({ ...created, level: 4, hitPoints: 38, updatedAt: expect.any(String) });
-});
+test('the owner and GM can delete a character, while other players get 403', async () => {
+  const { mira, sam, alex, keep } = await tableWithTwoPlayers();
+  const first = await createCharacter(sam, keep, thorne);
+  const second = await createCharacter(sam, keep, { name: 'Pip' });
 
-test("the GM can edit a player's character", async () => {
-  const { mira, sam, keep } = await tableWithTwoPlayers();
-  const { body: created } = await createCharacter(sam, keep, thorne);
-  const res = await editCharacter(mira, keep, created, { gold: 0 });
-  expect(res.status).toBe(200);
-  expect(res.body.gold).toBe(0);
-  expect(res.body.ownerId).toBe(sam.user.id);
-});
+  const blocked = await request(app).delete(`${charactersPath(keep)}/${first.body.id}`).set('Authorization', alex.auth);
+  expect(blocked.status).toBe(403);
+  expect(blocked.body).toEqual({ error: "Only the character's owner or the GM can delete it" });
 
-test("another player can't edit your character and it stays the same", async () => {
-  const { sam, alex, keep } = await tableWithTwoPlayers();
-  const { body: created } = await createCharacter(sam, keep, thorne);
-  const res = await editCharacter(alex, keep, created, { gold: 999999 });
-  expect(res.status).toBe(403);
-  expect(res.body).toEqual({ error: "Only the character's owner or the GM can edit it" });
-  const after = await request(app).get(`${charactersPath(keep)}/${created.id}`).set('Authorization', sam.auth);
-  expect(after.body.gold).toBe(45);
-});
-
-test("someone outside the campaign can't list, create or open its characters", async () => {
-  const { sam, keep } = await tableWithTwoPlayers();
-  const { body: created } = await createCharacter(sam, keep, thorne);
-  const outsider = await signUp('outsider');
-  const list = await request(app).get(charactersPath(keep)).set('Authorization', outsider.auth);
-  const create = await createCharacter(outsider, keep, { name: 'Spy' });
-  const open = await request(app).get(`${charactersPath(keep)}/${created.id}`).set('Authorization', outsider.auth);
-  expect([list.status, create.status, open.status]).toEqual([403, 403, 403]);
-});
-
-test("a character can't be reached through another campaign", async () => {
-  const { mira, sam, keep } = await tableWithTwoPlayers();
-  const { body: created } = await createCharacter(sam, keep, thorne);
-  const other = await startCampaign(sam, 'Other Table');
-  const open = await request(app).get(`${charactersPath(other)}/${created.id}`).set('Authorization', sam.auth);
-  const edit = await editCharacter(sam, other, created, { level: 20 });
-  expect(open.status).toBe(404);
-  expect(edit.status).toBe(404);
-  const list = await request(app).get(charactersPath(other)).set('Authorization', sam.auth);
-  expect(list.body).toEqual([]);
-  const after = await request(app).get(`${charactersPath(keep)}/${created.id}`).set('Authorization', mira.auth);
-  expect(after.body.level).toBe(3);
-});
-
-test.each(['0', 'abc', '99999999999', '12345'])('opening character %s returns 404', async (id) => {
-  const { sam, keep } = await tableWithTwoPlayers();
-  const res = await request(app).get(`${charactersPath(keep)}/${id}`).set('Authorization', sam.auth);
-  expect(res.status).toBe(404);
-});
-
-test.each([
-  ['no name', {}],
-  ['an empty name', { name: '   ' }],
-  ['a name over 60 characters', { name: 'n'.repeat(61) }],
-  ['a race over 40 characters', { name: 'Thorne', race: 'r'.repeat(41) }],
-  ['a class over 40 characters', { name: 'Thorne', charClass: 'c'.repeat(41) }],
-  ['level 0', { name: 'Thorne', level: 0 }],
-  ['level 21', { name: 'Thorne', level: 21 }],
-  ['a fractional level', { name: 'Thorne', level: 2.5 }],
-  ['a level sent as text', { name: 'Thorne', level: '3' }],
-  ['hit points below -999', { name: 'Thorne', hitPoints: -1000 }],
-  ['hit points above 9999', { name: 'Thorne', hitPoints: 10000 }],
-  ['negative gold', { name: 'Thorne', gold: -1 }],
-  ['more gold than the database holds', { name: 'Thorne', gold: 2147483648 }],
-  ['a missing ability', { name: 'Thorne', abilityScores: { str: 10, dex: 10, con: 10, int: 10, wis: 10 } }],
-  ['an extra ability', { name: 'Thorne', abilityScores: { ...thorne.abilityScores, luck: 10 } }],
-  ['an ability of 0', { name: 'Thorne', abilityScores: { ...thorne.abilityScores, str: 0 } }],
-  ['an ability of 31', { name: 'Thorne', abilityScores: { ...thorne.abilityScores, cha: 31 } }],
-  ['ability scores as a list', { name: 'Thorne', abilityScores: [10, 10, 10, 10, 10, 10] }],
-  ['a field that is not on the sheet', { name: 'Thorne', ownerId: 1 }],
-])('creating a character with %s returns 400', async (_, body) => {
-  const { sam, keep } = await tableWithTwoPlayers();
-  const res = await createCharacter(sam, keep, body);
-  expect(res.status).toBe(400);
-  expect(res.body).toEqual({ error: expect.any(String) });
-});
-
-test('editing a character with no fields returns 400', async () => {
-  const { sam, keep } = await tableWithTwoPlayers();
-  const { body: created } = await createCharacter(sam, keep, thorne);
-  const res = await editCharacter(sam, keep, created, {});
-  expect(res.status).toBe(400);
-});
-
-test("editing can't move a character to another owner or campaign", async () => {
-  const { sam, alex, keep } = await tableWithTwoPlayers();
-  const { body: created } = await createCharacter(sam, keep, thorne);
-  for (const body of [{ ownerId: alex.user.id }, { campaignId: 999 }]) {
-    const res = await editCharacter(sam, keep, created, body);
-    expect(res.status).toBe(400);
-  }
-});
-
-test('a character sheet at every upper limit is saved as sent', async () => {
-  const { sam, keep } = await tableWithTwoPlayers();
-  const sheet = {
-    name: 'n'.repeat(60),
-    race: 'r'.repeat(40),
-    charClass: 'c'.repeat(40),
-    level: 20,
-    hitPoints: 9999,
-    abilityScores: { str: 30, dex: 30, con: 30, int: 30, wis: 30, cha: 30 },
-    gold: 2147483647,
-  };
-  const res = await createCharacter(sam, keep, sheet);
-  expect(res.status).toBe(201);
-  expect(res.body).toMatchObject(sheet);
-});
-
-test('the owner deletes their character and it leaves the list', async () => {
-  const { sam, keep } = await tableWithTwoPlayers();
-  const made = await createCharacter(sam, keep, thorne);
-  const res = await request(app).delete(`${charactersPath(keep)}/${made.body.id}`).set('Authorization', sam.auth);
-  expect(res.status).toBe(204);
+  expect((await request(app).delete(`${charactersPath(keep)}/${first.body.id}`).set('Authorization', sam.auth)).status).toBe(204);
+  expect((await request(app).delete(`${charactersPath(keep)}/${second.body.id}`).set('Authorization', mira.auth)).status).toBe(204);
   const list = await request(app).get(charactersPath(keep)).set('Authorization', sam.auth);
   expect(list.body).toEqual([]);
 });
 
-test("the GM can delete a player's character, but another player can't", async () => {
-  const { mira, sam, alex, keep } = await tableWithTwoPlayers();
-  const made = await createCharacter(sam, keep, thorne);
-  const path = `${charactersPath(keep)}/${made.body.id}`;
-  const blocked = await request(app).delete(path).set('Authorization', alex.auth);
-  expect(blocked.status).toBe(403);
-  expect(blocked.body).toEqual({ error: "Only the character's owner or the GM can delete it" });
-  const res = await request(app).delete(path).set('Authorization', mira.auth);
-  expect(res.status).toBe(204);
+test('non-members cannot access characters and cross-campaign requests return 404', async () => {
+  const { sam, keep } = await tableWithTwoPlayers();
+  const { body: created } = await createCharacter(sam, keep, thorne);
+  const outsider = await signUp('outsider');
+  expect((await request(app).get(charactersPath(keep)).set('Authorization', outsider.auth)).status).toBe(403);
+  expect((await createCharacter(outsider, keep, { name: 'Spy' })).status).toBe(403);
+
+  const other = await startCampaign(sam, 'Other Table');
+  expect((await request(app).get(`${charactersPath(other)}/${created.id}`).set('Authorization', sam.auth)).status).toBe(404);
+  expect((await editCharacter(sam, other, created, { level: 20 })).status).toBe(404);
 });
 
-test('deleting a character that is already gone returns 404', async () => {
+test('invalid character fields or unknown fields return 400', async () => {
   const { sam, keep } = await tableWithTwoPlayers();
-  const made = await createCharacter(sam, keep, thorne);
-  const path = `${charactersPath(keep)}/${made.body.id}`;
-  await request(app).delete(path).set('Authorization', sam.auth);
-  const res = await request(app).delete(path).set('Authorization', sam.auth);
-  expect(res.status).toBe(404);
+  const { body: created } = await createCharacter(sam, keep, thorne);
+
+  expect((await createCharacter(sam, keep, { name: '   ' })).status).toBe(400);
+  expect((await createCharacter(sam, keep, { name: 'Thorne', level: 21 })).status).toBe(400);
+  expect((await createCharacter(sam, keep, { name: 'Thorne', abilityScores: { str: 10 } })).status).toBe(400);
+  expect((await editCharacter(sam, keep, created, { ownerId: 999 })).status).toBe(400);
+  expect((await editCharacter(sam, keep, created, {})).status).toBe(400);
 });

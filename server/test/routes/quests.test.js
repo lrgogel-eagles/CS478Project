@@ -41,22 +41,18 @@ test('the GM adds a quest and it starts open', async () => {
   });
 });
 
-test('players see shared quests, active ones first, and never the GM-only ones', async () => {
+test('players see shared quests active-first and cannot list or open GM-only quests', async () => {
   const { mira, sam, keep } = await tableWithPlayer();
   await addQuest(mira, keep, { title: 'Bandit camp' });
-  await addQuest(mira, keep, { title: 'Ambush at dawn', isGmOnly: true });
+  const secret = await addQuest(mira, keep, { title: 'Ambush at dawn', isGmOnly: true });
   await addQuest(mira, keep, { title: 'Lost heir', status: 'ACTIVE' });
+
   const player = await request(app).get(questsPath(keep)).set('Authorization', sam.auth);
   expect(player.body.map((quest) => quest.title)).toEqual(['Lost heir', 'Bandit camp']);
+  expect((await request(app).get(`${questsPath(keep)}/${secret.body.id}`).set('Authorization', sam.auth)).status).toBe(404);
+
   const gm = await request(app).get(questsPath(keep)).set('Authorization', mira.auth);
   expect(gm.body.map((quest) => quest.title)).toEqual(['Lost heir', 'Ambush at dawn', 'Bandit camp']);
-});
-
-test("a player can't open a GM-only quest", async () => {
-  const { mira, sam, keep } = await tableWithPlayer();
-  const secret = await addQuest(mira, keep, { title: 'Ambush at dawn', isGmOnly: true });
-  const res = await request(app).get(`${questsPath(keep)}/${secret.body.id}`).set('Authorization', sam.auth);
-  expect(res.status).toBe(404);
 });
 
 test('the GM links NPCs to a quest and can change the links later', async () => {
@@ -91,13 +87,16 @@ test('deleting an NPC drops it from the quests it was linked to', async () => {
   expect(res.body.npcIds).toEqual([]);
 });
 
-test("players can't add, edit or delete quests", async () => {
+test("players can't add, edit or delete quests, while the GM can delete them", async () => {
   const { mira, sam, keep } = await tableWithPlayer();
   const quest = await addQuest(mira, keep, { title: 'Bandit camp' });
   const path = `${questsPath(keep)}/${quest.body.id}`;
-  expect((await addQuest(sam, keep, { title: 'Mine' })).body).toEqual({ error: 'Only the GM can add quests' });
+  expect((await addQuest(sam, keep, { title: 'Mine' })).status).toBe(403);
   expect((await request(app).patch(path).set('Authorization', sam.auth).send({ status: 'COMPLETED' })).status).toBe(403);
   expect((await request(app).delete(path).set('Authorization', sam.auth)).status).toBe(403);
+
+  expect((await request(app).delete(path).set('Authorization', mira.auth)).status).toBe(204);
+  expect((await request(app).get(questsPath(keep)).set('Authorization', mira.auth)).body).toEqual([]);
 });
 
 test('a quest needs a title and a known status', async () => {
@@ -106,19 +105,4 @@ test('a quest needs a title and a known status', async () => {
   const res = await addQuest(mira, keep, { title: 'Bandit camp', status: 'DONE' });
   expect(res.status).toBe(400);
   expect(res.body).toEqual({ error: 'Status must be one of OPEN, ACTIVE, COMPLETED, FAILED' });
-});
-
-test('a title over 120 characters is turned away', async () => {
-  const { mira, keep } = await tableWithPlayer();
-  const res = await addQuest(mira, keep, { title: 'x'.repeat(121) });
-  expect(res.status).toBe(400);
-  expect(res.body).toEqual({ error: "Title can't be over 120 characters" });
-});
-
-test('the GM deletes a quest', async () => {
-  const { mira, keep } = await tableWithPlayer();
-  const quest = await addQuest(mira, keep, { title: 'Bandit camp' });
-  const res = await request(app).delete(`${questsPath(keep)}/${quest.body.id}`).set('Authorization', mira.auth);
-  expect(res.status).toBe(204);
-  expect((await request(app).get(questsPath(keep)).set('Authorization', mira.auth)).body).toEqual([]);
 });

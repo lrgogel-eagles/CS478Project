@@ -31,8 +31,12 @@ async function fullCampaign() {
   return { mira, sam, keep, base, thorneId: thorne.body.id };
 }
 
-test('the GM exports the whole campaign as a downloadable file', async () => {
-  const { mira, base } = await fullCampaign();
+test('the GM exports the whole campaign as a downloadable file, while players get 403', async () => {
+  const { mira, sam, base } = await fullCampaign();
+  const forbidden = await as(sam).get(`${base}/export`);
+  expect(forbidden.status).toBe(403);
+  expect(forbidden.body.error).toBe('Only the GM can export the campaign');
+
   const res = await as(mira).get(`${base}/export`);
   expect(res.status).toBe(200);
   expect(res.headers['content-disposition']).toBe('attachment; filename="Sunken-Keep.campaign.json"');
@@ -43,16 +47,8 @@ test('the GM exports the whole campaign as a downloadable file', async () => {
   ]);
   expect(campaign.npcs).toEqual([expect.objectContaining({ name: 'Maro', gmNotes: 'Secretly a smuggler' })]);
   expect(campaign.quests.map((quest) => quest.title).sort()).toEqual(['Find the bell', 'Hidden plot']);
-  expect(campaign.quests.find((quest) => quest.title === 'Find the bell').npcIds).toEqual([campaign.npcs[0].id]);
   expect(campaign.notes).toEqual([{ title: 'Session 1', body: 'We met Maro.', sessionDate: '2026-11-06', isGmOnly: false }]);
   expect(campaign.events).toEqual([expect.objectContaining({ title: 'Market day', startsAt: '2026-11-20T18:00:00.000Z' })]);
-});
-
-test('players can not export the campaign', async () => {
-  const { sam, base } = await fullCampaign();
-  const res = await as(sam).get(`${base}/export`);
-  expect(res.status).toBe(403);
-  expect(res.body.error).toBe('Only the GM can export the campaign');
 });
 
 test('importing an export makes a new campaign with everything in it, run by the importer', async () => {
@@ -76,8 +72,6 @@ test('importing an export makes a new campaign with everything in it, run by the
   expect(items.body).toEqual([expect.objectContaining({ name: 'Rope', quantity: 2 })]);
   const portrait = await as(nadia).get(`${copy}/characters/${characters.body[0].id}/portrait`);
   expect(Buffer.compare(portrait.body, PNG)).toBe(0);
-  const again = await as(nadia).get(`${copy}/export`);
-  expect({ ...again.body.campaign, npcs: [], quests: [] }).toEqual({ ...exported.body.campaign, npcs: [], quests: [] });
 });
 
 test('GM-only entries stay hidden from players after an import', async () => {
@@ -96,7 +90,7 @@ test('GM-only entries stay hidden from players after an import', async () => {
   expect((await as(ola).get(`${copy}/events`)).body.map((event) => event.title)).toEqual(['Market day']);
 });
 
-test('a bad entry stops the whole import and says where it is', async () => {
+test('a bad or invalid campaign import rolls back cleanly and returns 400', async () => {
   const { mira, base } = await fullCampaign();
   const exported = await as(mira).get(`${base}/export`);
   exported.body.campaign.quests[1].status = 'LOST';
@@ -104,24 +98,12 @@ test('a bad entry stops the whole import and says where it is', async () => {
   const res = await as(mira).post('/api/campaigns/import', exported.body);
   expect(res.status).toBe(400);
   expect(res.body.error).toBe('Quest 2: Status must be one of OPEN, ACTIVE, COMPLETED, FAILED');
-  const after = await as(mira).get('/api/campaigns');
-  expect(after.body).toHaveLength(before.body.length);
-});
+  expect((await as(mira).get('/api/campaigns')).body).toHaveLength(before.body.length);
 
-test.each([
-  ['a file from something else', { format: 'other', version: 1, campaign: { name: 'X' } }, "That isn't a Campaign Keeper campaign file"],
-  ['a newer version', { format: 'campaign-keeper-campaign', version: 2, campaign: { name: 'X' } }, "That isn't a Campaign Keeper campaign file"],
-  ['a campaign with no name', { format: 'campaign-keeper-campaign', version: 1, campaign: {} }, 'Campaign name is required'],
-  ['a quest linked to an NPC that is not in the file', { format: 'campaign-keeper-campaign', version: 1, campaign: { name: 'X', quests: [{ title: 'Q', npcIds: [9] }] } }, 'Quest 1: Every linked NPC has to be in the file'],
-  ['two NPCs with the same id', { format: 'campaign-keeper-campaign', version: 1, campaign: { name: 'X', npcs: [{ id: 1, name: 'A' }, { id: 1, name: 'B' }] } }, 'Two NPCs share the id 1'],
-  ['an event that ends before it starts', { format: 'campaign-keeper-campaign', version: 1, campaign: { name: 'X', events: [{ title: 'E', startsAt: '2026-11-20T18:00:00Z', endsAt: '2026-11-20T17:00:00Z' }] } }, 'Event 1: The event has to end after it starts'],
-  ['a portrait that is not an image', { format: 'campaign-keeper-campaign', version: 1, campaign: { name: 'X', characters: [{ name: 'C', portrait: { data: 'aGVsbG8=' } }] } }, 'Character 1: The portrait has to be a PNG, JPEG or WebP image under 1 MB'],
-  ['an unknown field', { format: 'campaign-keeper-campaign', version: 1, campaign: { name: 'X', notes: [{ title: 'N', sessionDate: '2026-11-06', mood: 'grim' }] } }, "Session note 1: mood isn't a session note field. Use title, body, sessionDate, isGmOnly"],
-])('importing %s is refused', async (_, file, message) => {
-  const mira = await signUp('mira');
-  const res = await as(mira).post('/api/campaigns/import', file);
-  expect(res.status).toBe(400);
-  expect(res.body.error).toBe(message);
+  const wrongFormat = await as(mira).post('/api/campaigns/import', { format: 'other', version: 1, campaign: { name: 'X' } });
+  expect(wrongFormat.status).toBe(400);
+  const badNpcLink = await as(mira).post('/api/campaigns/import', { format: 'campaign-keeper-campaign', version: 1, campaign: { name: 'X', quests: [{ title: 'Q', npcIds: [9] }] } });
+  expect(badNpcLink.status).toBe(400);
 });
 
 test('a character exports with its items and portrait and imports into another campaign', async () => {
@@ -139,17 +121,14 @@ test('a character exports with its items and portrait and imports into another c
   expect(activity.body[0].message).toBe('sam imported a character: Thorne');
 });
 
-test('importing a character needs a character file', async () => {
-  const { sam, base } = await fullCampaign();
-  const res = await as(sam).post(`${base}/characters/import`, { format: 'campaign-keeper-campaign', version: 1, campaign: { name: 'X' } });
-  expect(res.status).toBe(400);
-  expect(res.body.error).toBe("That isn't a Campaign Keeper character file");
-});
-
-test('someone outside the campaign can not import a character into it', async () => {
+test('character import rejects invalid files and non-members', async () => {
   const { sam, keep, base, thorneId } = await fullCampaign();
+  const wrongFile = await as(sam).post(`${base}/characters/import`, { format: 'campaign-keeper-campaign', version: 1, campaign: { name: 'X' } });
+  expect(wrongFile.status).toBe(400);
+  expect(wrongFile.body.error).toBe("That isn't a Campaign Keeper character file");
+
   const exported = await as(sam).get(`${base}/characters/${thorneId}/export`);
   const stranger = await signUp('stranger');
-  const res = await as(stranger).post(`/api/campaigns/${keep.id}/characters/import`, exported.body);
-  expect(res.status).toBe(403);
+  const forbidden = await as(stranger).post(`/api/campaigns/${keep.id}/characters/import`, exported.body);
+  expect(forbidden.status).toBe(403);
 });

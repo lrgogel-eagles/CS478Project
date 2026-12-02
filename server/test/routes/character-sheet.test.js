@@ -20,13 +20,6 @@ async function tableWithCharacter(sheet = {}) {
   return { mira, sam, alex, keep, path: `/api/campaigns/${keep.id}/characters/${made.body.id}` };
 }
 
-test('the full sheet saves and comes back', async () => {
-  const sheet = { background: 'Soldier', alignment: 'Lawful good', armorClass: 18, speed: 25, tempHitPoints: 4, features: 'Second Wind', description: 'Scarred and stubborn.' };
-  const { sam, path } = await tableWithCharacter(sheet);
-  const res = await request(app).get(path).set('Authorization', sam.auth);
-  expect(res.body).toMatchObject(sheet);
-});
-
 test('damage, heal, temp and set change hit points the way the table expects', async () => {
   const { sam, path } = await tableWithCharacter({ tempHitPoints: 5 });
   const hit = (action, amount) => request(app).post(`${path}/hit-points`).set('Authorization', sam.auth).send({ action, amount });
@@ -48,8 +41,10 @@ test('the GM can change hit points but another player cannot', async () => {
 test('a hit point change needs a known action and a whole amount', async () => {
   const { sam, path } = await tableWithCharacter();
   const bad = await request(app).post(`${path}/hit-points`).set('Authorization', sam.auth).send({ action: 'smite', amount: 3 });
+  expect(bad.status).toBe(400);
   expect(bad.body).toEqual({ error: 'Action must be one of damage, heal, temp, set' });
   const fraction = await request(app).post(`${path}/hit-points`).set('Authorization', sam.auth).send({ action: 'heal', amount: 1.5 });
+  expect(fraction.status).toBe(400);
   expect(fraction.body).toEqual({ error: 'Amount must be a whole number from 0 to 9999' });
 });
 
@@ -70,18 +65,15 @@ test('the owner uploads a portrait, everyone at the table can load it, and the o
   expect((await request(app).get(`${path}/portrait`).set('Authorization', alex.auth)).status).toBe(404);
 });
 
-test('a file that only claims to be an image is turned away', async () => {
+test('invalid portrait data or oversized uploads are rejected', async () => {
   const { sam, path } = await tableWithCharacter();
-  const res = await request(app).put(`${path}/portrait`).set('Authorization', sam.auth).set('Content-Type', 'image/png').send(Buffer.from('not really a png'));
-  expect(res.status).toBe(400);
-  expect(res.body).toEqual({ error: 'Upload a PNG, JPEG or WebP image under 1 MB' });
-});
+  const fake = await request(app).put(`${path}/portrait`).set('Authorization', sam.auth).set('Content-Type', 'image/png').send(Buffer.from('not really a png'));
+  expect(fake.status).toBe(400);
+  expect(fake.body).toEqual({ error: 'Upload a PNG, JPEG or WebP image under 1 MB' });
 
-test('a portrait over 1 MB is turned away', async () => {
-  const { sam, path } = await tableWithCharacter();
   const big = Buffer.concat([PNG, Buffer.alloc(1024 * 1024)]);
-  const res = await request(app).put(`${path}/portrait`).set('Authorization', sam.auth).set('Content-Type', 'image/png').send(big);
-  expect(res.status).toBe(413);
+  const oversized = await request(app).put(`${path}/portrait`).set('Authorization', sam.auth).set('Content-Type', 'image/png').send(big);
+  expect(oversized.status).toBe(413);
 });
 
 test("another player can't change someone else's portrait", async () => {

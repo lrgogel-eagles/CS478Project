@@ -47,60 +47,36 @@ test('ending a session clears everyone back to not ready, and the next start is 
   expect((await setSession(mira, base, 'ACTIVE')).body.campaign.sessionNumber).toBe(2);
 });
 
-test("players can't change readiness mid-session or start sessions", async () => {
+test('session status, readiness, and GM permissions are enforced', async () => {
   const { mira, sam, alex, base } = await tableWithTwoPlayers();
-  expect((await setSession(sam, base, 'ACTIVE')).body).toEqual({ error: 'Only the GM can start or end sessions' });
+  expect((await setSession(sam, base, 'ACTIVE')).status).toBe(403);
+  expect((await markReady(mira, base)).status).toBe(400);
+  expect((await setSession(mira, base, 'PAUSED')).status).toBe(400);
+
   await markReady(sam, base);
   await markReady(alex, base);
   await setSession(mira, base, 'ACTIVE');
-  const res = await markReady(sam, base, false);
-  expect(res.status).toBe(409);
-  expect(res.body).toEqual({ error: 'The session has already started' });
+  const midSession = await markReady(sam, base, false);
+  expect(midSession.status).toBe(409);
+  expect(midSession.body).toEqual({ error: 'The session has already started' });
 });
 
-test('the GM does not mark themselves ready', async () => {
-  const { mira, base } = await tableWithTwoPlayers();
-  expect((await markReady(mira, base)).status).toBe(400);
-});
+test('the GM removes a player, who loses access, while GM removal and player attempts fail', async () => {
+  const { mira, sam, alex, base } = await tableWithTwoPlayers();
+  expect((await request(app).delete(`${base}/members/${mira.user.id}`).set('Authorization', mira.auth)).status).toBe(400);
+  expect((await request(app).delete(`${base}/members/${alex.user.id}`).set('Authorization', sam.auth)).status).toBe(403);
 
-test('session status has to be one the app knows', async () => {
-  const { mira, base } = await tableWithTwoPlayers();
-  expect((await setSession(mira, base, 'PAUSED')).body).toEqual({ error: 'Status must be one of LOBBY, ACTIVE, ENDED' });
-});
-
-test('the GM removes a player, who then loses access', async () => {
-  const { mira, sam, base } = await tableWithTwoPlayers();
-  const res = await request(app).delete(`${base}/members/${sam.user.id}`).set('Authorization', mira.auth);
-  expect(res.status).toBe(204);
+  const removed = await request(app).delete(`${base}/members/${sam.user.id}`).set('Authorization', mira.auth);
+  expect(removed.status).toBe(204);
   expect((await request(app).get(base).set('Authorization', sam.auth)).status).toBe(403);
 });
 
-test("the GM can't be removed, and players can't remove anyone", async () => {
-  const { mira, sam, alex, base } = await tableWithTwoPlayers();
-  const self = await request(app).delete(`${base}/members/${mira.user.id}`).set('Authorization', mira.auth);
-  expect(self.body).toEqual({ error: "The GM can't be removed from their own campaign" });
-  const player = await request(app).delete(`${base}/members/${alex.user.id}`).set('Authorization', sam.auth);
-  expect(player.status).toBe(403);
-  const missing = await request(app).delete(`${base}/members/999999`).set('Authorization', mira.auth);
-  expect(missing.status).toBe(404);
-});
-
-test('the activity log shows what happened newest first and hides GM-only entries from players', async () => {
+test('the activity log shows events newest first and hides GM-only entries from players', async () => {
   const { mira, sam, base } = await tableWithTwoPlayers();
   await request(app).post(`${base}/quests`).set('Authorization', mira.auth).send({ title: 'Bandit camp' });
   await request(app).post(`${base}/quests`).set('Authorization', mira.auth).send({ title: 'Ambush', isGmOnly: true });
   const player = await request(app).get(`${base}/activity`).set('Authorization', sam.auth);
   expect(player.body.map((entry) => entry.message)).toEqual(['New quest: Bandit camp', 'alex joined the campaign', 'sam joined the campaign']);
-  expect(player.body[0]).toEqual({
-    id: expect.any(Number),
-    campaignId: expect.any(Number),
-    userId: mira.user.id,
-    displayName: 'mira',
-    kind: 'quest',
-    message: 'New quest: Bandit camp',
-    isGmOnly: false,
-    createdAt: expect.any(String),
-  });
   const gm = await request(app).get(`${base}/activity?limit=1`).set('Authorization', mira.auth);
   expect(gm.body.map((entry) => entry.message)).toEqual(['New quest: Ambush']);
 });

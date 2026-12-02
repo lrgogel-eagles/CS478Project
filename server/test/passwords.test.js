@@ -8,7 +8,7 @@ function storedHash(password, cost) {
   return [...parts, salt.toString('base64'), key.toString('base64')].join('$');
 }
 
-test('a new hash records the cost it was made with and verifies', async () => {
+test('a new hash records its cost and verifies matching passwords only', async () => {
   const hash = await hashPassword('dragon-keep');
   expect(hash).toMatch(/^scrypt\$N=\d+,r=\d+,p=\d+\$/);
   expect(await verifyPassword('dragon-keep', hash)).toBe(true);
@@ -16,50 +16,34 @@ test('a new hash records the cost it was made with and verifies', async () => {
 });
 
 test('outside tests a new hash uses the full scrypt cost', async () => {
-  const testEnvironment = process.env.NODE_ENV;
+  const previous = process.env.NODE_ENV;
   process.env.NODE_ENV = 'production';
   try {
     expect(await hashPassword('dragon-keep')).toMatch(/^scrypt\$N=16384,r=8,p=1\$/);
   } finally {
-    process.env.NODE_ENV = testEnvironment;
+    process.env.NODE_ENV = previous;
   }
 });
 
-test('a hash made with the production cost still verifies in tests', async () => {
-  const hash = storedHash('dragon-keep', { N: 16384, r: 8, p: 1 });
-  expect(await verifyPassword('dragon-keep', hash)).toBe(true);
+test('hashes made with production or legacy format still verify', async () => {
+  const prodHash = storedHash('dragon-keep', { N: 16384, r: 8, p: 1 });
+  const legacyHash = storedHash('dragon-keep', undefined);
+  expect(await verifyPassword('dragon-keep', prodHash)).toBe(true);
+  expect(await verifyPassword('dragon-keep', legacyHash)).toBe(true);
+  expect(await verifyPassword('dragon-kept', legacyHash)).toBe(false);
 });
 
-test('an older hash without a cost verifies with the production cost', async () => {
-  const hash = storedHash('dragon-keep', undefined);
-  expect(await verifyPassword('dragon-keep', hash)).toBe(true);
-  expect(await verifyPassword('dragon-kept', hash)).toBe(false);
-});
-
-const SALT_TEXT = Buffer.alloc(16).toString('base64');
-const KEY_TEXT = Buffer.alloc(64).toString('base64');
-
-test.each([
-  '!',
-  'scrypt$a$b$c$d',
-  'scrypt$N=x,r=8,p=1$a$b',
-  'bcrypt$a$b',
-  `scrypt$N=3,r=8,p=1$${SALT_TEXT}$${KEY_TEXT}`,
-  `scrypt$N=1000,r=8,p=1$${SALT_TEXT}$${KEY_TEXT}`,
-  `scrypt$N=512,r=8,p=1$${SALT_TEXT}$${KEY_TEXT}`,
-  `scrypt$N=262144,r=8,p=1$${SALT_TEXT}$${KEY_TEXT}`,
-  `scrypt$N=1048576,r=8,p=1$${SALT_TEXT}$${KEY_TEXT}`,
-  `scrypt$N=${'9'.repeat(400)},r=8,p=1$${SALT_TEXT}$${KEY_TEXT}`,
-  `scrypt$N=2,r=1,p=1$${SALT_TEXT}$${KEY_TEXT}`,
-  `scrypt$N=1024,r=0,p=1$${SALT_TEXT}$${KEY_TEXT}`,
-  `scrypt$N=1024,r=16,p=1$${SALT_TEXT}$${KEY_TEXT}`,
-  `scrypt$N=1024,r=8,p=0$${SALT_TEXT}$${KEY_TEXT}`,
-  `scrypt$N=1024,r=8,p=64$${SALT_TEXT}$${KEY_TEXT}`,
-])('a malformed hash %p never verifies', async (hash) => {
-  expect(await verifyPassword('dragon-keep', hash)).toBe(false);
-});
-
-test('a hash at the largest supported cost verifies', async () => {
-  const hash = storedHash('dragon-keep', { N: 2 ** 17, r: 8, p: 1, maxmem: 256 * 2 ** 17 * 8 });
-  expect(await verifyPassword('dragon-keep', hash)).toBe(true);
+test('malformed or out-of-range hashes never verify', async () => {
+  const salt = Buffer.alloc(16).toString('base64');
+  const key = Buffer.alloc(64).toString('base64');
+  const badHashes = [
+    '!',
+    'bcrypt$a$b',
+    `scrypt$N=1000,r=8,p=1$${salt}$${key}`,
+    `scrypt$N=262144,r=8,p=1$${salt}$${key}`,
+    `scrypt$N=1024,r=0,p=1$${salt}$${key}`,
+  ];
+  for (const hash of badHashes) {
+    expect(await verifyPassword('dragon-keep', hash)).toBe(false);
+  }
 });

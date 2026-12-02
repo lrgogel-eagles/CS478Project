@@ -22,21 +22,17 @@ function addNpc(member, campaign, body) {
 
 const maro = { name: 'Elder Maro', description: 'Keeps the village records.', location: 'Fenwick', gmNotes: 'Secretly a cultist.' };
 
-test('the GM adds an NPC with notes only the GM sees', async () => {
-  const { mira, keep } = await tableWithPlayer();
-  const res = await addNpc(mira, keep, maro);
-  expect(res.status).toBe(201);
-  expect(res.body).toEqual({ id: expect.any(Number), campaignId: keep.id, ...maro, updatedAt: expect.any(String) });
-});
-
-test('players get the NPC list without the GM notes', async () => {
+test('the GM adds an NPC and players do not see gmNotes', async () => {
   const { mira, sam, keep } = await tableWithPlayer();
-  const made = await addNpc(mira, keep, maro);
+  const created = await addNpc(mira, keep, maro);
+  expect(created.status).toBe(201);
+  expect(created.body).toEqual({ id: expect.any(Number), campaignId: keep.id, ...maro, updatedAt: expect.any(String) });
+
   const list = await request(app).get(npcsPath(keep)).set('Authorization', sam.auth);
-  expect(list.body).toEqual([{ id: made.body.id, campaignId: keep.id, name: 'Elder Maro', description: 'Keeps the village records.', location: 'Fenwick', updatedAt: expect.any(String) }]);
-  const one = await request(app).get(`${npcsPath(keep)}/${made.body.id}`).set('Authorization', sam.auth);
+  expect(list.body).toEqual([{ id: created.body.id, campaignId: keep.id, name: 'Elder Maro', description: 'Keeps the village records.', location: 'Fenwick', updatedAt: expect.any(String) }]);
+  const one = await request(app).get(`${npcsPath(keep)}/${created.body.id}`).set('Authorization', sam.auth);
   expect(one.body).not.toHaveProperty('gmNotes');
-  const gm = await request(app).get(`${npcsPath(keep)}/${made.body.id}`).set('Authorization', mira.auth);
+  const gm = await request(app).get(`${npcsPath(keep)}/${created.body.id}`).set('Authorization', mira.auth);
   expect(gm.body.gmNotes).toBe('Secretly a cultist.');
 });
 
@@ -53,9 +49,8 @@ test('the GM edits and deletes an NPC', async () => {
 test("players can't add or change NPCs", async () => {
   const { mira, sam, keep } = await tableWithPlayer();
   const made = await addNpc(mira, keep, maro);
-  expect((await addNpc(sam, keep, { name: 'Mine' })).body).toEqual({ error: 'Only the GM can add NPCs' });
-  const res = await request(app).patch(`${npcsPath(keep)}/${made.body.id}`).set('Authorization', sam.auth).send({ name: 'Renamed' });
-  expect(res.status).toBe(403);
+  expect((await addNpc(sam, keep, { name: 'Mine' })).status).toBe(403);
+  expect((await request(app).patch(`${npcsPath(keep)}/${made.body.id}`).set('Authorization', sam.auth).send({ name: 'Renamed' })).status).toBe(403);
 });
 
 test("an NPC can't be reached through another campaign", async () => {

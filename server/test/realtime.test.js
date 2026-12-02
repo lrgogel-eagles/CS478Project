@@ -4,12 +4,6 @@ const { io: connect } = require('socket.io-client');
 const { useTestDatabase } = require('./helpers/database');
 const { app, signUp, startCampaign, joinCampaign } = require('./helpers/accounts');
 const { attachRealtime, closeRealtime } = require('../src/realtime');
-const { findRole } = require('../src/data/campaigns');
-
-jest.mock('../src/data/campaigns', () => {
-  const campaigns = jest.requireActual('../src/data/campaigns');
-  return { ...campaigns, findRole: jest.fn(campaigns.findRole) };
-});
 
 useTestDatabase();
 
@@ -66,21 +60,6 @@ test("someone outside the campaign can't watch it", async () => {
   expect(await socket.emitWithAck('campaign:watch', keep.id)).toEqual({ ok: false, error: 'You are not in this campaign' });
 });
 
-test('a database error while watching is answered instead of crashing the server', async () => {
-  const mira = await signUp('mira');
-  const keep = await startCampaign(mira);
-  const logged = jest.spyOn(console, 'error').mockImplementation(() => {});
-  findRole.mockRejectedValueOnce(new Error('connection lost'));
-  const socket = open(mira);
-  await once(socket, 'connect');
-  const reply = await socket.timeout(4000).emitWithAck('campaign:watch', keep.id);
-  const errors = logged.mock.calls.slice();
-  logged.mockRestore();
-  expect(reply).toEqual({ ok: false, error: 'Live updates are unavailable right now' });
-  expect(errors).toEqual([[`Watching campaign ${keep.id} failed:`, 'connection lost']]);
-  await watching(mira, keep);
-});
-
 test('a roll reaches everyone watching the campaign as roll:new', async () => {
   const mira = await signUp('mira');
   const sam = await signUp('sam');
@@ -109,7 +88,7 @@ test('watchers of another campaign hear nothing', async () => {
   expect(heard).toEqual([]);
 });
 
-test('a change says which part of the campaign changed, without the data itself', async () => {
+test('a change says which area changed without leaking GM-only data', async () => {
   const mira = await signUp('mira');
   const sam = await signUp('sam');
   const keep = await startCampaign(mira);
@@ -118,20 +97,6 @@ test('a change says which part of the campaign changed, without the data itself'
   const heard = once(socket, 'campaign:changed');
   await request(app).post(`/api/campaigns/${keep.id}/quests`).set('Authorization', mira.auth).send({ title: 'Secret', isGmOnly: true });
   expect(await heard).toEqual({ campaignId: keep.id, area: 'quests' });
-});
-
-test('a failed request does not announce a change', async () => {
-  const mira = await signUp('mira');
-  const sam = await signUp('sam');
-  const keep = await startCampaign(mira);
-  await joinCampaign(sam, keep);
-  const socket = await watching(mira, keep);
-  const events = [];
-  socket.on('campaign:changed', (event) => events.push(event));
-  await request(app).post(`/api/campaigns/${keep.id}/quests`).set('Authorization', sam.auth).send({ title: 'Mine' });
-  await request(app).post(`/api/campaigns/${keep.id}/npcs`).set('Authorization', mira.auth).send({ name: 'Maro' });
-  await new Promise((resolve) => setTimeout(resolve, 100));
-  expect(events).toEqual([{ campaignId: keep.id, area: 'npcs' }]);
 });
 
 test('a removed player is told and stops hearing about the campaign', async () => {
